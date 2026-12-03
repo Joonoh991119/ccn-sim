@@ -121,15 +121,30 @@ lens (`#<model id>` or `#<model id>-<lens key>`), and the address follows as you
 and lenses. A query string adds the rest of the opening state:
 `index.html?model=ddm&lens=sim&p.z=2&seed=abc&head=30` sets parameters (`p.<name>=`), the RNG seed,
 the playhead (`head=`, or `still=1` for the last frame) and the plot text size (`text=`). The
-**Copy link** button on the rail writes the model, lens, seed and any changed parameters (not the
-playhead or text size; add `head=`, `still=1` or `text=` by hand). Parameter values
+**Copy link** button on the rail writes the model, lens, seed, any changed parameters, a paused
+playhead and a changed text size. Parameter values
 are remembered per model while the page is open. The **Text size** control on the rail scales every
 label for talks.
 
 **Pin** keeps the current result as a reference: every view then shows the pinned run beside the live
-one (stacked on a phone), and one line names what changed since (a parameter, the seed). Move a
-slider and compare; **Unpin** returns to the normal layout. It works for every model with no extra
-code.
+one **on the same axes** (stacked on a phone), and one line names what changed since (a parameter,
+the seed). **sweep** on a slider shows every view at four values of that parameter, side by side on
+the same axes. Both work for every model with no extra code.
+
+Moving a slider keeps the playhead where it is, so the end state stays in view while you tune.
+Hover a plot to read values; **PNG** on a view and **Save data** on the rail get results out of the
+browser; presets, a per-field reset and keyboard transport are listed in the template's
+[`README.md`](../skills/ccn-sim/assets/template/README.md) under "Using the page".
+
+### Evidence that a model is the paper's
+
+A model built from a paper declares its `source` (citation, equations with page references,
+deviations) and where each parameter comes from (`paper`, `assumed`, `inferred`). The page shows it
+under "Source and provenance". The gate then requires a check, and `t.target` compares numbers the
+paper reports with the simulator. `node validate.mjs --report` writes `FIDELITY.md` with a status
+per model (`VERIFIED`, `DONE_WITH_CONCERNS`, `BLOCKED`). The attractor example is the worked case:
+its constants and equations are from the Appendix of Wong & Wang (2006), and its check reads the
+attractor's position off Fig. 4B.
 
 ---
 
@@ -267,7 +282,7 @@ the GUI QC pipeline (static gate + visual checklist + two-axis review) every bui
 
 ## Install
 
-From inside Claude Code, once the repo is on GitHub:
+From inside Claude Code:
 
 ```
 /plugin marketplace add Joonoh991119/ccn-sim
@@ -292,7 +307,7 @@ you about what you want, then builds the GUI and starts a verified local URL, wi
 link to share when you want one (see "Deliver" below):
 
 ```
-/ccn-sim:from-paper ./furman-wang-2008.pdf
+/ccn-sim:from-paper ./wong-wang-2006.pdf
 ```
 
 The `paper-to-sim` skill reads the reference, runs a short `AskUserQuestion` interview (purpose,
@@ -406,6 +421,7 @@ ccn-sim/
 ├── CHANGELOG.md, MIGRATION.md   release notes; a handoff for whoever maintains the plugin next
 ├── docs/                        this guide, BACKLOG.md; README figures (pair-*.gif from tests/pairs.py and papers/, flow.drawio.png editable in draw.io), shots/
 ├── evals/                       eval cases for `claude plugin eval` (authored, not yet run)
+├── scripts/scaffold.mjs         copies the template into a folder (refuses one that is not empty; --bare)
 ├── tests/                       developer checks (never shipped in a generated app)
 ├── agents/
 │   └── ccn-sim-builder.md     the subagent that builds an explorer end-to-end

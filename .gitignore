@@ -3,3 +3,5 @@ node_modules/
 .scratch/
 evals/results/
 skills/ccn-sim/assets/template/bundle.html
+__pycache__/
+FIDELITY.md

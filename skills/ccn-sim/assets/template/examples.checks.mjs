@@ -61,6 +61,11 @@ export default {
   attractor(t) {
     let win1 = 0, decided = 0; for (let k = 0; k < 8; k++) { const d = t.sim('attractor', { coh: 25 }, 'att' + k); if (d.decT > 0) decided++; if (d.win === 1) win1++; }
     t.ok(win1 >= 6 && decided >= 6, `pool 1 wins at +25% coh ${win1}/8, decided ${decided}/8`);
+    const s = { S1: 0.6, S2: 0.1, In1: 0, In2: 0 }; for (let k = 0; k < 20000; k++) t.L.decision.wwStep(s, { coh: 0, sigma: 0 }, 0.0005, () => 0);
+    t.target('gating of the winning pool at the attractor, c′ = 0', 0.66, s.S1, 0.03, 'Fig. 4B, read off the plot');
+    t.target('gating of the losing pool at the attractor, c′ = 0', 0.07, s.S2, 0.03, 'Fig. 4B, read off the plot');
+    const W = t.L.decision.WW, want = { a: 270, b: 108, d: 0.154, gamma: 0.641, Js: 0.2609, Jc: 0.0497, I0: 0.3255, JAext: 5.2e-4, sigma: 0.02 };
+    t.ok(Object.keys(want).every(k => W[k] === want[k]), 'the circuit constants equal the Appendix values (a, b, d, γ, J_N,11, J_N,12, I_0, J_A,ext, σ_noise)');
   },
   sir(t) {
     const d = t.sim('sir', {}, 'sir'), below = d.sweep.find(q => q[0] <= 0.8), above = d.sweep[d.sweep.length - 1];

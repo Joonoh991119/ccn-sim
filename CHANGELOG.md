@@ -3,6 +3,77 @@
 The plugin version lives in `.claude-plugin/plugin.json` only. Releases before 1.22.0 are described
 in the git history.
 
+## 2.1.0
+
+Minor release from an adversarial review of the whole system (the GUI in a real browser, and the
+plugin as a workflow). Shipped `simulate()` results are unchanged; the draw baseline was re-recorded
+for the tick change below.
+
+### A model from a paper now carries evidence
+
+The review's main finding: nothing checked a built model against its paper. A leaky integrate-and-
+fire model with the wrong constants and the blurb "reproduces Fig. 2" passed the gate.
+
+- A model can declare `source` (citation, equations with page references, deviations), `from` on
+  every parameter (`paper:`, `assumed:`, `inferred:`) and `presets`. The page shows them under
+  "Source and provenance" and tags each parameter.
+- The gate fails a sourced model that has no check, and warns when its check compares no number
+  from the source. `t.target(label, paperValue, measured, tolerance, where)` does that comparison.
+- `node validate.mjs --report` writes `FIDELITY.md`: equations and references, the parameter table
+  with provenance, paper value beside simulator value, deviations, and a status per model
+  (`VERIFIED`, `DONE_WITH_CONCERNS`, `BLOCKED`). A model the gate fails anywhere (schema, drawing, a
+  parameter extreme) is `BLOCKED` even if its targets pass. Warnings are repeated at the end of the
+  gate output.
+- A target must say where in the source its number is, and a tolerance as large as the value fails.
+  A source needs at least one equation. The gate warns when a check never runs its own model.
+- What the gate cannot catch: a target whose measured value is typed in by hand, or a page reference
+  that is wrong. That is what the reviewer with the paper's pages is for.
+- The attractor example is the worked case: constants and equations from the Appendix of Wong & Wang
+  (2006), and targets read off Fig. 4B.
+- `paper-to-sim` was rewritten around this: the interview asks about values the paper leaves out,
+  no file is written before the user approves the spec (including every assumed value), the build
+  ends with the fidelity report and one status word, and the reviewer is given the paper's pages
+  instead of the builder's transcription. A check is never loosened to pass; after two failed fixes
+  the equation is re-read from the page.
+
+### The page
+
+- Moving a slider keeps the playhead where it is. It used to restart playback from frame 0, so the
+  result on screen vanished at every adjustment (up to 167 s to see a 2,000-trial histogram again).
+- **Pin** now draws the pinned and the live result on the same axes. Each pane used to autoscale,
+  which hid the difference being compared.
+- **sweep** on any numeric parameter shows every view at four values, side by side on shared axes.
+  Pinned and swept panes follow the playhead and carry a label, also in the saved PNG.
+- Presets, a modified mark and a reset on each field, a value readout on hover, **PNG** per view,
+  **Save data** (JSON with parameters, seed, source and data), keyboard transport (Space, arrows,
+  Home, End), and **New sample** (the old Re-simulate replayed the same seed).
+- Axis ticks fall on round numbers (0, 0.2, 0.4 instead of 0.667, 1.334).
+- The long note is folded under "Equations and what to look for", so the sliders are on screen.
+- Copy link includes a paused playhead and the text size; `#model-unknownlens` opens the model; a
+  number typed out of range is corrected on Enter.
+
+### Plugin
+
+- `scripts/scaffold.mjs` copies the template, handles `--bare`, and refuses a folder that is not
+  empty (`.git` alone does not count). With `--force` it first copies every file it will replace
+  into a `.scaffold-backup-*` folder. The skills, the agent and `/ccn-sim:scaffold` call it; the copy used to be prose that an
+  agent could run over an existing `engine.js`.
+- Skill and agent descriptions lead with cognitive and computational neuroscience.
+- "An older app" in the skill covers apps made by model-scope (`MSLIB`).
+- `LICENSE` added (the reproduced paper figures are excluded from it), a GitHub Actions workflow
+  runs `node tests/run.mjs`, a stale tracked `.pyc` is gone.
+- A fifth eval case, `from-notes-ground-truth`, builds from methods text with known firing rates and
+  grades the fidelity report. The evals are still authored, not run.
+
+### Known and not done
+
+- A control that has no effect in the current lens is not marked.
+- An axis that holds integers can still get half ticks (0, 0.5, 1); the toolbox cannot tell.
+- A view's own annotations, placed in data coordinates, can land on the data once axes are shared.
+- On a phone the plots and the sliders cannot be seen together.
+- Diagram views (`g.flow`, `g.graph`) clip text at the largest text size and at 390 px.
+- Installing the plugin still downloads `docs/` and `tests/`.
+
 ## 2.0.1
 
 - README: the third paper-vs-GUI GIF is now a parameter sweep. Bays, Catalao & Husain (2009) Fig. 2a

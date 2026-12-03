@@ -69,9 +69,8 @@ and views read `ui.stage`/`ui.stageKey`. `g.flow(ui.stages, ui.stage)` draws the
 - `index.html` — the toolbox: sliders from the schema, the simulate-on-change loop, the
   play/scrub transport (or a step-by-step stage stepper for `stages` models), and the view grid. You
   do not edit it. Link a screen with `index.html#<model>-<lens>`; add `?p.<name>=<value>&seed=<seed>`
-  to open with given parameters (the **Copy link** button writes that link for you). **Pin** keeps
-  the current result as a reference beside every view, with a line naming what changed since;
-  **Unpin** removes it.
+  to open with given parameters (the **Copy link** button writes that link for you). See "Using
+  the page" below for Pin, Sweep, presets, the value readout and saving a view or the data.
 - `modules/ccnlib.js` — optional reusable library (`CCNLIB`: `sde, bayes, neuron, decision, rl, psy,
   efficient, causal, wm, network, osc, belief, vision, attn`) of canonical building blocks you compose inside `simulate()`.
 - `page.mjs` — reads the script tags of `index.html` the way the browser does; shared by the gate and
@@ -122,6 +121,25 @@ A minimal entry, ready to paste into `MODELS`:
 
 Reload `index.html`: the model appears as a tab with sliders generated from `params`.
 
+## Say where the model comes from
+
+A model built from a paper declares its source. The page then shows the citation, the equations
+with their references and a tag on each parameter, and the gate holds the model to it.
+
+```js
+      params:[ {name:'gain', label:'Gain', min:0, max:5, step:0.01, default:1, from:'paper: Table 1, p. 4'} ],
+      source:{ cite:'Author, A. (2020). Title. Journal, 1(2), 3–4.', doi:'10.0000/example',
+        equations:[ {text:'y = 1 − exp(−g·x)', ref:'Eq. 1, p. 3'} ],
+        deviations:['The time step (1 ms) is a choice of this app.'] },
+      presets:[ {name:'Paper', params:{gain:1}, note:'Fig. 1'}, {name:'High gain', params:{gain:4}} ],
+```
+
+- `from` is `'paper: <where>'`, `'assumed: <why>'` or `'inferred: <how>'`. With a `source`, every
+  parameter needs one, and `'paper'` must say where.
+- `presets` are named parameter sets shown as buttons above the sliders; values must be in range.
+  They work without a `source` too.
+- `deviations` lists what differs from the source: a reduction, a chosen threshold, a time step.
+
 ## Write its check
 
 `engine.checks.mjs` exports a table keyed by model id; each entry runs when that model is
@@ -144,6 +162,7 @@ law, a limit, or an independent re-computation. The check for the entry above:
 | `t.sim(id, overrides, seed)` | run `simulate()` at defaults + overrides, synchronously |
 | `t.def(id)` | the default parameters |
 | `t.ok(condition, text)` | record one PASS / FAIL line |
+| `t.target(label, paperValue, measured, tolerance, where)` | compare a number from the source with the simulator; one row in the fidelity report |
 | `t.rel(a, b)` | relative difference `|a−b| / |b|` |
 | `t.env(seed)` | a fresh `{ rng, seed, params, batch:false }` |
 | `t.has(id)` | whether a model with that id is registered |
@@ -151,6 +170,36 @@ law, a limit, or an independent re-computation. The check for the entry above:
 | `t.SIM`, `t.Plot`, `t.L` | the engine, the plot helper, `CCNLIB` |
 
 Then run `node validate.mjs`. `examples.checks.mjs` holds the checks for the worked examples.
+
+A model with a `source` must have a check, or the gate fails; if the check has no `t.target`, the
+gate warns that no number from the source is checked. `node validate.mjs --report` also writes
+`FIDELITY.md`: per sourced model the equations and where they are, the parameter table with
+provenance, each number from the source beside the simulator's, the deviations, and a status:
+
+| Status | Meaning |
+|---|---|
+| `VERIFIED` | the whole gate passes for the model, every parameter is from the source, the targets pass, no deviation is declared |
+| `DONE_WITH_CONCERNS` | it passes, with assumed or inferred values, declared deviations, or no target |
+| `BLOCKED` | anything in the gate fails for the model: schema, simulate, drawing, a parameter extreme, a check or a target |
+
+Do not loosen or delete a check to make the gate pass. A failing target means the model, the
+transcription or the target is wrong.
+
+## Using the page
+
+| Control | What it does |
+|---|---|
+| Sliders | re-run the model; the playhead stays where it is |
+| ● and ↺ on a field | the value differs from its default; ↺ puts it back |
+| Preset buttons | set a named parameter set, for example the paper's values |
+| **sweep** on a field | show every view at 4 values of that parameter, side by side on the same axes |
+| **Pin** | keep the current result beside the live one, on the same axes, with a line naming what changed |
+| **New sample** | draw again with a new seed and the same parameters |
+| Hover a plot | read the x and y values under the pointer |
+| **PNG** on a view | save that view (with its pinned or swept panes) as an image |
+| **Save data** | a JSON file with the model, parameters, seed, source and the simulated data |
+| Space, ← →, Home, End | play or pause, step, jump (not while a field has focus; click a plot first) |
+| **Text size** | scale every label, for talks |
 
 ## Heavy screens — `runChunks`
 

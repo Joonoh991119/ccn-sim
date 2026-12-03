@@ -576,9 +576,25 @@
       blurb:'A recurrent 2-population decision circuit (Wong & Wang reduced). Two pools excite themselves and inhibit each other; a small coherence bias plus noise tips the network into one of two attractors. Use the lens switch for the angles — structure first: Structure (the circuit wiring and E/I), Step (one pool’s recurrent input), Dynamics (the pools race to a winner), Landscape (the state-space the network rolls down).',
       note:'Each pool’s gating S obeys dS/dt = −S/τ_S + (1−S)·γ·φ(I), with input I = J_s·S_self − J_c·S_other + I₀ + stimulus + noise; self-excitation vs cross-inhibition is the competition. Strong cross-inhibition J_c destabilises the symmetric state, giving two stable attractors (winner-take-all); coherence biases which one wins. The Landscape lens maps the flow speed over (S₁,S₂): dark = slow = near a fixed point. Composed from CCNLIB.decision.',
       params:[
-        {name:'coh', label:'Coherence (condition, + favors pool 1)', min:-40, max:40, step:1, default:8, unit:'%'},
-        {name:'Jc', label:'Cross-inhibition J_c', min:0, max:0.12, step:0.001, default:0.0497},
-        {name:'sigma', label:'Noise σ', min:0, max:0.05, step:0.001, default:0.02},
+        {name:'coh', label:'Coherence (condition, + favors pool 1)', min:-40, max:40, step:1, default:8, unit:'%', from:"assumed: an experimental condition; the paper uses 0 to 51.2%"},
+        {name:'Jc', label:'Cross-inhibition J_c', min:0, max:0.12, step:0.001, default:0.0497, from:'paper: Appendix, p. 1327 (J_N,12 = 0.0497 nA)'},
+        {name:'sigma', label:'Noise σ', min:0, max:0.05, step:0.001, default:0.02, from:'paper: Appendix, p. 1327 (σ_noise = 0.02 nA)'},
+      ],
+      source:{ cite:'Wong, K.-F., & Wang, X.-J. (2006). A recurrent network mechanism of time integration in perceptual decisions. Journal of Neuroscience, 26(4), 1314–1328.', doi:'10.1523/JNEUROSCI.3733-05.2006',
+        equations:[
+          {text:'dS_i/dt = −S_i/τ_S + (1 − S_i)·γ·H_i', ref:'Appendix, p. 1327'},
+          {text:'H_i = (a·x_i − b) / (1 − exp(−d·(a·x_i − b)))', ref:'Appendix, p. 1327'},
+          {text:'x_1 = J_N,11·S_1 − J_N,12·S_2 + I_0 + I_1 + I_noise,1', ref:'Appendix, p. 1327'},
+          {text:"I_i = J_A,ext·μ_0·(1 ± c′/100)", ref:'Appendix, p. 1327'},
+        ],
+        deviations:[
+          'The two-variable reduction without AMPA at the recurrent synapses (the Appendix model), not the full spiking network.',
+          'The decision threshold (15 Hz) and the 1 s trial length are choices of this app.',
+        ] },
+      presets:[
+        {name:'Paper, c′ = 0', params:{coh:0, Jc:0.0497, sigma:0.02}, note:'Fig. 4B: either pool can win'},
+        {name:'Easy, c′ = 25%', params:{coh:25, Jc:0.0497, sigma:0.02}, note:'pool 1 wins quickly'},
+        {name:'No competition', params:{coh:8, Jc:0, sigma:0.02}, note:'J_c = 0: both pools stay active'},
       ],
       simulate:(p, env)=>{ const D=global.CCNLIB.decision, WW=D.WW, phi=D.phi, dt=0.0005, T=1.0, nS=Math.round(T/dt), STORE=10, thr=15;
         const rng=makeRNG(env.seed+'#'+(p.coh|0)), g=()=>gaussian(rng);

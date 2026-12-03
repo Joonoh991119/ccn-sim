@@ -81,11 +81,13 @@ directly with `index.html#<model>-<lens>`, or freeze a frame for a screenshot wi
 Trigger a heavy screen and watch the overlay fill then clear; drag a slider fast and confirm no
 flicker of stale data.
 
-## 3. Two-axis review pass → fix → re-verify
+## 3. Review pass → fix → re-verify
 
-Get an **independent** review on the **two axes a researcher actually judges by**: a reviewer that
-did not write the app (a fresh subagent given only the screenshots and the model's equations, a
-second model if one is available to you, or a colleague). Treat what it reports as claims to check
+Get an **independent** review on the axes a researcher judges by: a reviewer that did not write
+the app (a fresh subagent, a second model if one is available to you, or a colleague). Give it the
+screenshots, the app's `engine.js` and, for a model built from a paper, **the paper's own pages**
+(the PDF path and the page numbers of the equations and parameter table), never your transcription
+of them. Treat what it reports as claims to check
 against the screenshots and the code, not as facts.
 
 - **(A) Scientific-plot readability & interpretability** — units, scales, ceiling/chance lines,
@@ -93,6 +95,11 @@ against the screenshots and the code, not as facts.
 - **(B) Concept clarity** — do the panels + prose make the key components and the paper's
   **claim↔mechanism mapping** immediately clear to a researcher? Anything redundant,
   jargon-heavy, buried, or unsupported by the model?
+
+- **(C) Fidelity to the source** (a model with a `source`) — reading the paper's pages: is each
+  equation in `simulate()` the one on the page (signs, exponents, units, time step)? Does each
+  `from: 'paper: ...'` value equal the value at that reference? Is anything the paper states
+  presented as assumed, or the reverse? Do the `t.target` numbers appear where the check says?
 
 Ask for a prioritised **P1→P3** list with the exact file + panel/string + a concrete
 replacement. Apply, then re-run stages 1–2. **Two short rounds** (review → fix → re-review)
@@ -105,7 +112,9 @@ suggests plotting raw values; note the override rather than silently complying.
 > Review this ccn-sim app (`engine.js` / `plot.js` / `README.md`). It explains **\<paper\>**.
 > The thesis it must convey: **\<one sentence\>**. Read each model's `blurb`, `note`, view
 > titles, `g.frame({title})` and `g.text` strings — that prose is what teaches.
-> Critique on two axes: **(A)** scientific-plot readability/interpretability, **(B)** whether the
-> panels + prose make the key components and the claim↔mechanism mapping clear to a researcher.
+> Critique on three axes: **(A)** scientific-plot readability/interpretability, **(B)** whether the
+> panels + prose make the key components and the claim↔mechanism mapping clear to a researcher,
+> **(C)** fidelity: read pages **\<n–m\>** of **\<paper.pdf\>** yourself and compare every equation,
+> every `from: 'paper: ...'` value and every `t.target` number with what is printed there.
 > Output a prioritised **P1→P3** list: file + panel/string + what's wrong + a concrete fix
 > (exact replacement text for prose). Be specific and critical; do not rubber-stamp. Do not edit.
