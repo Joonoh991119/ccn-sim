@@ -488,30 +488,32 @@ if (ARGV.includes('--snapshot') || ARGV.includes('--against')) {
 }
 
 function fidelityReport() {
-  const out = ['# Fidelity report', '', 'Written by `node validate.mjs --report`. It states what each model takes from its source, what was', 'assumed, and which numbers from the source the simulator reproduces. Regenerate it; do not edit it.', ''];
+  const out = ['# Fidelity report', '', 'Written by `node validate.mjs --report`. It states what each model takes from its source, what was', 'assumed, and which numbers from the source the simulator reproduces. Regenerate it; do not edit it.', '', '`VERIFIED`: the gate passes and every number checked against the source is within tolerance.', '`NOT VERIFIED`: something fails. `INCONCLUSIVE`: nothing fails, and no number from the source was measured.', 'The lines under "Open" are not failures: a person decides whether they are acceptable.', ''];
   const statusOf = id => { const m = SIM.MODELS[id], T = TARGETS[id] || [], L = CHECK_LINES[id] || [];
     const failed = T.some(t => !t.pass) || L.some(l => !l[0]) || !asserted.has(id) || !usable.includes(id) || BROKEN.has(id);
-    const concerns = [];
+    const unmeasured = !T.length ? 'no number from the source is checked' : !RAN_OWN.has(id) ? "the check never runs this model's simulate(), so the targets may not measure it" : null;
+    const why = [], open = [];
     const soft = (m.params || []).filter(s => typeof s.from === 'string' && !s.from.startsWith('paper'));
-    if (BROKEN.has(id)) concerns.push('the gate fails this model before its check (schema, simulate, drawing or a parameter extreme): see the gate output');
-    if (!T.length) concerns.push('no number from the source is checked');
-    else if (!RAN_OWN.has(id)) concerns.push("the check never runs this model's simulate(), so the targets may not measure it");
-    if (soft.length) concerns.push(`${soft.length} parameter${soft.length > 1 ? 's' : ''} not taken from the source (${soft.map(s => s.name).join(', ')})`);
-    if ((m.source.deviations || []).length) concerns.push(`${m.source.deviations.length} stated deviation${m.source.deviations.length > 1 ? 's' : ''}`);
-    return { status: failed ? 'BLOCKED' : concerns.length ? 'DONE_WITH_CONCERNS' : 'VERIFIED', concerns }; };
+    if (BROKEN.has(id)) why.push('the gate fails this model before its check (schema, simulate, drawing or a parameter extreme): see the gate output');
+    else if (failed) why.push('a check or a target fails: see the rows marked FAIL');
+    if (unmeasured) why.push(unmeasured);
+    if (soft.length) open.push(`${soft.length} parameter${soft.length > 1 ? 's' : ''} not taken from the source (${soft.map(s => s.name).join(', ')})`);
+    if ((m.source.deviations || []).length) open.push(`${m.source.deviations.length} stated deviation${m.source.deviations.length > 1 ? 's' : ''}`);
+    return { status: failed ? 'NOT VERIFIED' : unmeasured ? 'INCONCLUSIVE' : 'VERIFIED', why, open }; };
   const code = t => { const one = String(t).replace(/\s*[\r\n]+\s*/g, ' '); return one.includes('`') ? '`` ' + one + ' ``' : '`' + one + '`'; };
   if (!SOURCED.length) out.push('No model declares a `source`, so there is nothing to report. Add `source` to a model built from a paper.', '');
   const cell = v => String(v).replace(/\s*[\r\n]+\s*/g, ' ').replace(/\|/g, '\\|');
   for (const id of SOURCED) { const m = SIM.MODELS[id], S = m.source, st = statusOf(id);
     out.push(`## ${m.name} (\`${id}\`): ${st.status}`, '', `Source: ${cell(S.cite)}${S.doi ? ` (doi:${S.doi})` : ''}`, '');
-    if (st.concerns.length) out.push(...st.concerns.map(c => `- Concern: ${c}`), '');
+    if (st.why.length) out.push(...st.why.map(c => `- ${st.status}: ${c}`), '');
+    if (st.open.length) out.push('Open (needs a person):', '', ...st.open.map(c => `- ${c}`), '');
     if ((S.equations || []).length) out.push('| Equation | Where in the source |', '|---|---|', ...S.equations.map(e => `| ${cell(code(e.text))} | ${cell(e.ref)} |`), '');
     out.push('| Parameter | Default | Range | From |', '|---|---|---|---|', ...(m.params || []).map(s => `| ${cell(s.label)} (\`${s.name}\`) | ${s.type === 'enum' ? cell((s.options || [])[s.default]) : s.default}${s.unit ? ' ' + cell(s.unit) : ''} | ${s.type ? s.type : `${s.min} to ${s.max}`} | ${cell(s.from || '')} |`), '');
     if ((TARGETS[id] || []).length) out.push('| Number from the source | Source | Simulator | Tolerance | Where | Result |', '|---|---|---|---|---|---|', ...TARGETS[id].map(t => `| ${cell(t.label)} | ${t.paper} | ${isNum(t.got) ? +t.got.toPrecision(4) : t.got} | ±${t.tol} | ${cell(t.ref)} | ${t.pass ? 'pass' : 'FAIL'} |`), '');
     if ((CHECK_LINES[id] || []).length) out.push('Other checks:', '', ...CHECK_LINES[id].map(l => `- ${l[0] ? 'pass' : 'FAIL'}: ${l[1]}`), '');
     if ((S.deviations || []).length) out.push('Deviations from the source:', '', ...S.deviations.map(d => `- ${d}`), '');
     if ((m.presets || []).length) out.push('Presets: ' + m.presets.map(P => `${P.name}${P.note ? ` (${P.note})` : ''}`).join('; '), ''); }
-  return { text: out.join('\n'), statuses: SOURCED.map(id => [id, statusOf(id).status]) };
+  return { text: out.join('\n'), statuses: SOURCED.map(id => { const st = statusOf(id); return [id, st.status + (st.open.length ? ` (${st.open.length} open)` : '')]; }) };
 }
 if (ARGV.includes('--report')) beforeFinish = () => {
   const next = optOf('--report'), file = next && !next.startsWith('--') ? next : fileURLToPath(new URL('FIDELITY.md', HERE)), R = fidelityReport();

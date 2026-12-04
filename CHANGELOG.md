@@ -21,9 +21,13 @@ fire model with the wrong constants and the blurb "reproduces Fig. 2" passed the
   from the source. `t.target(label, paperValue, measured, tolerance, where)` does that comparison.
 - `node validate.mjs --report` writes `FIDELITY.md`: equations and references, the parameter table
   with provenance, paper value beside simulator value, deviations, and a status per model
-  (`VERIFIED`, `DONE_WITH_CONCERNS`, `BLOCKED`). A model the gate fails anywhere (schema, drawing, a
-  parameter extreme) is `BLOCKED` even if its targets pass. Warnings are repeated at the end of the
-  gate output.
+  (`VERIFIED`, `NOT VERIFIED`, `INCONCLUSIVE`). A model the gate fails anywhere (schema, drawing, a
+  parameter extreme) is `NOT VERIFIED` even if its targets pass; one with no number checked is
+  `INCONCLUSIVE`. Assumed values and deviations are listed as open items for a person. Warnings are
+  repeated at the end of the gate output.
+- The skills end a review after one pass and one focused follow-up on its fixes, and do not run the
+  deterministic gate again without a change. A stage that did not run is reported as not run. The
+  final report is a table of checks with evidence and a list of open items for a person.
 - A target must say where in the source its number is, and a tolerance as large as the value fails.
   A source needs at least one equation. The gate warns when a check never runs its own model.
 - What the gate cannot catch: a target whose measured value is typed in by hand, or a page reference

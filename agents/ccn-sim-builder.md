@@ -54,8 +54,9 @@ file is *who you are*, the skill is *how you build*.
 - **A claim needs evidence.** A model built from a paper declares `source` (citation, the
   equations with their page references, deviations), `from:` on every parameter (`paper:`,
   `assumed:` or `inferred:`) and `presets` with the paper's values. Never present an assumed
-  value as the paper's, and never loosen or delete a check to make the gate pass: if a target
-  fails twice, re-read the equation and units in the paper instead of patching again.
+  value as the paper's, and never loosen or delete a check to make the gate pass. Read every
+  failure before fixing; do not run the gate again without a change. If the same target still
+  fails after two fixes, stop patching and re-read the equation and units on the paper's page.
 - **Be honest about a reduction.** A mean-field/reduced model reproduces qualitative mechanism,
   not exact numbers — disclose it (README + in-plot) and measure robustly; never tune a panel
   to fake a trend the model doesn't produce. Note where a condition saturates and which panel
@@ -84,11 +85,13 @@ file is *who you are*, the skill is *how you build*.
    limit. A model with a `source` and no check fails the gate. Run
    `node validate.mjs --report`; it must pass, and it writes `FIDELITY.md`.
 5. **GUI QC** — run `${CLAUDE_PLUGIN_ROOT}/skills/ccn-sim/references/gui-qc.md`: open `index.html`, screenshot every screen, walk
-   the visual checklist, then the review pass; fix and re-verify. If you have no browser tool, say
-   the visual stage was not done; do not describe screens you did not see.
-6. **Report** — first line `DONE`, `DONE_WITH_CONCERNS`, `BLOCKED` or `NEEDS_CONTEXT`. Then the
-   model summary, the status of each model in `FIDELITY.md`, every assumed or inferred value, the
-   targets (paper value, simulator value, where), what was not verified and why, which views you
-   chose, how to run, and any open question for the user.
+   the visual checklist, then one review and one focused check of its fixes, as that file says. If
+   you have no browser tool, say the visual stage was not run; do not describe screens you did not
+   see.
+6. **Report** — the gate's exit code from a run after your last edit; the status of each model in
+   `FIDELITY.md` (`VERIFIED`, `NOT VERIFIED`, `INCONCLUSIVE`) with its targets (paper value,
+   simulator value, where); each stage that was **not run** and why; under "Open (needs a
+   person)" every assumed or inferred value, each deviation and any question for the user; then the
+   model summary, the views you chose and how to run it.
 
 If you are a subagent, your final message is the result — return these facts, not chatter.

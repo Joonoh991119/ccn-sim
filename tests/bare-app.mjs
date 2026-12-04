@@ -95,16 +95,18 @@ const s1 = copy(); withSource(s1, { check: 'none' });
 { const g = gate(s1); check(g.status === 1 && /declares a source but has no analytic check/.test(g.out), `a model with a source and no check: gate exit ${g.status}, and it says why`); }
 const s2 = copy(); withSource(s2, { check: 'plain' });
 { const g = gate(s2); check(g.status === 0 && /no number from the source is checked/.test(g.out) && /--- warnings \(repeated/.test(g.out), `a sourced model whose check has no t.target: gate exit ${g.status}, warned, and the warning is repeated at the end`); }
+{ const r = spawnSync('node', ['validate.mjs', '--report'], { cwd: s2, encoding: 'utf8' }), out = strip((r.stdout || '') + (r.stderr || ''));
+  check(r.status === 0 && /mymodel: INCONCLUSIVE/.test(out), `a sourced model with no number checked is INCONCLUSIVE in the report, not VERIFIED (exit ${r.status})`); }
 const s3 = copy(); withSource(s3, { check: 'target' });
 { const r = spawnSync('node', ['validate.mjs', '--report'], { cwd: s3, encoding: 'utf8' }), out = strip((r.stdout || '') + (r.stderr || ''));
   const md = fs.existsSync(path.join(s3, 'FIDELITY.md')) ? fs.readFileSync(path.join(s3, 'FIDELITY.md'), 'utf8') : '';
   check(r.status === 0 && /mymodel: VERIFIED/.test(out) && /\| response at x = 1 \| 0\.632 \| 0\.6321 \|/.test(md) && /Eq\. 1, p\. 3/.test(md) && /paper: Table 1, p\. 4/.test(md), `a sourced model with a passing target: --report writes FIDELITY.md with the paper value beside the simulator's, status VERIFIED (exit ${r.status})`); }
 const s4 = copy(); withSource(s4, { check: 'target' }); edit(s4, 'engine.js', s => s.split('1-Math.exp(-p.gain*x)').join('1-Math.exp(-0.8*p.gain*x)'));
 { const r = spawnSync('node', ['validate.mjs', '--report'], { cwd: s4, encoding: 'utf8' }), out = strip((r.stdout || '') + (r.stderr || ''));
-  check(r.status === 1 && /mymodel: BLOCKED/.test(out), `a sourced model whose equation is wrong by 20%: the target fails, exit ${r.status}, status BLOCKED`); }
+  check(r.status === 1 && /mymodel: NOT VERIFIED/.test(out), `a sourced model whose equation is wrong by 20%: the target fails, exit ${r.status}, status NOT VERIFIED`); }
 const s6 = copy(); withSource(s6, { check: 'target' }); edit(s6, 'engine.js', s => s.replace("min:0, max:5, step:0.01, default:1, from", "min:0, max:5, step:0.01, default:9, from"));
 { const r = spawnSync('node', ['validate.mjs', '--report'], { cwd: s6, encoding: 'utf8' }), out = strip((r.stdout || '') + (r.stderr || ''));
-  check(r.status === 1 && /mymodel: BLOCKED/.test(out), `a sourced model that fails the schema lint is BLOCKED in the report even though its target passes (exit ${r.status})`); }
+  check(r.status === 1 && /mymodel: NOT VERIFIED/.test(out), `a sourced model that fails the schema lint is NOT VERIFIED in the report even though its target passes (exit ${r.status})`); }
 const s7 = copy(); withSource(s7, { check: 'target' }); edit(s7, 'engine.checks.mjs', s => s.replace("0.632, d.curve[10][1], 0.001, 'Fig. 1'", "0.632, d.curve[10][1], 5, 'Fig. 1'"));
 { const g = gate(s7); check(g.status === 1 && /is as large as the value/.test(g.out), `a target whose tolerance is larger than the value fails (exit ${g.status})`); }
 const s8 = copy(); withSource(s8, { check: 'target' }); edit(s8, 'engine.js', s => s.replace("equations:[{ text:'y = 1 − exp(−g·x)', ref:'Eq. 1, p. 3' }]", 'equations:[]'));

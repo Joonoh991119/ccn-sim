@@ -178,9 +178,15 @@ provenance, each number from the source beside the simulator's, the deviations, 
 
 | Status | Meaning |
 |---|---|
-| `VERIFIED` | the whole gate passes for the model, every parameter is from the source, the targets pass, no deviation is declared |
-| `DONE_WITH_CONCERNS` | it passes, with assumed or inferred values, declared deviations, or no target |
-| `BLOCKED` | anything in the gate fails for the model: schema, simulate, drawing, a parameter extreme, a check or a target |
+| `VERIFIED` | the whole gate passes for the model and every number checked against the source is within tolerance |
+| `NOT VERIFIED` | anything in the gate fails for the model: schema, simulate, drawing, a parameter extreme, a check or a target |
+| `INCONCLUSIVE` | nothing fails, and no number from the source was measured: a check that does not exist is not a passing check |
+
+Assumed or inferred values and declared deviations are listed under "Open (needs a person)". They
+do not change the status; someone has to decide whether they are acceptable.
+
+Run the gate after the last edit: output from before an edit is not evidence for the files as they
+are now. The gate is deterministic, so running it again without a change shows nothing new.
 
 Do not loosen or delete a check to make the gate pass. A failing target means the model, the
 transcription or the target is wrong.

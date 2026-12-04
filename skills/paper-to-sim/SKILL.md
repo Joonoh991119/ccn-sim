@@ -24,9 +24,12 @@ mechanics) and `${CLAUDE_PLUGIN_ROOT}/skills/ccn-sim/references/levels.md`,
 
 ## Rules that hold in every phase
 
-- **A claim needs evidence.** "It reproduces the paper" is a claim. It is true only when the gate
-  has compared a number from the paper with the simulator (`t.target`) and the fidelity report
-  says so. Until then say "built, not yet checked against the paper".
+- **No completion claim without fresh evidence.** "It reproduces the paper" is true only when the
+  gate has compared a number from the paper with the simulator (`t.target`) in a run made after the
+  last edit, and the fidelity report says `VERIFIED`. Until then say "built, not yet checked
+  against the paper".
+- **A check that does not exist is not a pass.** A model with no target is `INCONCLUSIVE`. A stage
+  that did not run (no browser tool, no reviewer) is reported as not run.
 - **Say where every value comes from.** Each equation carries a page or equation reference. Each
   parameter is `paper: <where>`, `assumed: <why>` or `inferred: <how>`. Never present an assumed or
   inferred value as the paper's.
@@ -35,8 +38,10 @@ mechanics) and `${CLAUDE_PLUGIN_ROOT}/skills/ccn-sim/references/levels.md`,
 - **Never weaken a check to pass it.** If a target fails, the model or the transcription is wrong,
   or the target was read off wrongly. Find out which. Widening a tolerance or deleting a target is
   the user's decision, stated in the report.
-- **Two failed fixes mean the premise is wrong.** After two attempts at the same failure, stop
-  patching and re-read the paper's equation and units from the page.
+- **No loop without new information.** The gate is deterministic: do not run it again hoping for
+  green. Read every failure, fix the causes together, then run it once. If the same failure
+  survives two fixes, the premise is wrong: stop patching and re-read the paper's equation and
+  units from the page. The review is one pass and one focused follow-up (see `gui-qc.md`).
 - **The figures are evidence, not the goal.** Do not build the app as a copy of the paper's figure
   panels: show the model from the angles that fit its class and let the user compare across
   parameters. Do use the paper's figures and numbers to check the model.
@@ -120,12 +125,14 @@ one targeted follow-up rather than guessing.
    node validate.mjs --report      # writes FIDELITY.md beside the app
    ```
    Read the status it prints for each model:
-   - `VERIFIED`: every parameter is from the paper, the targets pass, no deviation is declared.
-   - `DONE_WITH_CONCERNS`: it passes, with assumed values, declared deviations or no target.
-   - `BLOCKED`: a check or target fails.
+   - `VERIFIED`: the gate passes and every target is within tolerance.
+   - `NOT VERIFIED`: a check or a target fails, or the gate fails the model anywhere.
+   - `INCONCLUSIVE`: nothing fails, and no number from the paper was measured.
+   Assumed or inferred values and deviations are listed under "Open (needs a person)".
 3. **GUI QC**: walk `${CLAUDE_PLUGIN_ROOT}/skills/ccn-sim/references/gui-qc.md`: the visual
-   checklist, then the independent review. Give the reviewer **the paper's pages**, not your
-   transcription, so it can check the equations (axis C in that file).
+   checklist, then one independent review and one focused follow-up on its fixes. Give the reviewer
+   **the paper's pages**, not your transcription, so it can check the equations (axis C in that
+   file).
 4. **Side by side, when you have a browser tool**: screenshot the view that corresponds to one
    paper figure at the paper's preset and put the two images next to each other in the report to
    the user. Without a browser tool, say this step was not done.
@@ -145,15 +152,19 @@ one targeted follow-up rather than guessing.
 
 ## Report
 
-End with one of these four words on its own line, then the facts:
+Write every row. A row left out reads as a pass.
 
-- `DONE`: the gate passes, every sourced model is `VERIFIED`, QC was done.
-- `DONE_WITH_CONCERNS`: it works, and something is assumed, reduced, unverified or not checked.
-- `BLOCKED`: a check fails or something stops the build. Say what you tried.
-- `NEEDS_CONTEXT`: a question only the user can answer.
+| Check | Result | Evidence |
+|---|---|---|
+| Gate (`node validate.mjs --report`) | exit code, from a run after the last edit | its summary line |
+| Each model built from the paper | `VERIFIED`, `NOT VERIFIED` or `INCONCLUSIVE` | each target: paper value, simulator value, where in the paper |
+| Visual checklist | walked on screenshots, or **not run** and why | the screens |
+| Independent review | findings answered, or **not run** and why | who reviewed, which pages they had |
+| Local URL | opened and rendered, or **not opened** | the URL and how to re-serve it |
 
-Then: the model and any reduction; the table of assumed and inferred values; the targets (paper
-value, simulator value, where in the paper); what was **not** verified and why (no browser tool, no
-number in the paper, a tolerance the user chose to widen); the path to `FIDELITY.md`; and each
-URL with its kind and how to re-serve it. Do not write "reproduces the paper" unless the status is
-`VERIFIED` or you name the concerns in the same sentence.
+**Open (needs a person):** every assumed or inferred value, each deviation or reduction, a
+tolerance the user chose to widen, any finding still unresolved, any question only the user can
+answer.
+
+Then the model in two lines and the path to `FIDELITY.md`. Do not write "reproduces the paper"
+unless every model is `VERIFIED`, and name the open items in the same sentence.

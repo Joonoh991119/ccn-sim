@@ -1,7 +1,7 @@
 # GUI QC — the gate before you ship a ccn-sim app
 
 Every build passes this before you call it done. Three stages: **static → visual → review.**
-Re-run stages 1–2 after each fix.
+After fixes, run stage 1 once and look again only at the screens a fix touched.
 
 ## 1. Static gate
 
@@ -81,7 +81,7 @@ directly with `index.html#<model>-<lens>`, or freeze a frame for a screenshot wi
 Trigger a heavy screen and watch the overlay fill then clear; drag a slider fast and confirm no
 flicker of stale data.
 
-## 3. Review pass → fix → re-verify
+## 3. One review, one focused follow-up
 
 Get an **independent** review on the axes a researcher judges by: a reviewer that did not write
 the app (a fresh subagent, a second model if one is available to you, or a colleague). Give it the
@@ -102,10 +102,25 @@ against the screenshots and the code, not as facts.
   presented as assumed, or the reverse? Do the `t.target` numbers appear where the check says?
 
 Ask for a prioritised **P1→P3** list with the exact file + panel/string + a concrete
-replacement. Apply, then re-run stages 1–2. **Two short rounds** (review → fix → re-review)
-catches regressions the first round introduces. The **project owner's explicit constraints
-override the reviewer** — e.g. "truncate accuracy below chance" stays even if a reviewer
-suggests plotting raw values; note the override rather than silently complying.
+replacement. The **project owner's explicit constraints override the reviewer** — e.g. "truncate
+accuracy below chance" stays even if a reviewer suggests plotting raw values; note the override
+rather than silently complying.
+
+### When the review ends
+
+- **Fix what evidence supports.** A finding is a defect when you can show it: on a screenshot, in
+  the gate output, or on the paper's page. Answer a finding you can refute with that evidence; do
+  not change working code to satisfy it.
+- **One focused follow-up.** After the fixes, run stage 1 once and check only the reported defects
+  and what the fixes touched. If it passes, the review is closed.
+- **Suggestions do not reopen it.** A style or layout preference is reported as optional, not
+  looped on.
+- **No second full review** unless a defect is still open across the app, a fix broke something
+  the first review covered, or the user asks. Say which.
+- **The same defect after two fixes** means the cause is misread. Stop patching and go back to it
+  (for fidelity: the equation and units on the paper's page) before a third change.
+- **Report what is still open** and why the review ended. A review limit never turns an open
+  defect into a pass.
 
 ### Reusable review prompt
 

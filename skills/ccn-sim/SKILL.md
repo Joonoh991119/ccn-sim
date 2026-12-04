@@ -246,7 +246,8 @@ must be able to fail: "the output is finite" and `t.ok(true)` are not checks.
 - A model without a `source` and without a check is a counted warning.
 - `--report` writes `FIDELITY.md`: per sourced model its equations and references, the parameter
   table with provenance, paper value against simulator value, deviations, and a status
-  (`VERIFIED`, `DONE_WITH_CONCERNS`, `BLOCKED`).
+  (`VERIFIED`, `NOT VERIFIED`, `INCONCLUSIVE`), with assumed values and deviations listed as open
+  items.
 - `--snapshot f.json` / `--against f.json` lock your model's numbers before a refactor.
 
 Never loosen, delete or special-case a check to make the gate pass. A failing target means the
@@ -255,12 +256,14 @@ model, the transcription or the target is wrong; find out which and say so.
 Then run the QC pipeline in `references/gui-qc.md`: the visual checklist (no clipped or overlapping
 text, ceiling and chance lines, accuracy clamped to `[chance, 1]`, units on every axis, legends off
 the data, a colorbar on every heatmap, a loading overlay on heavy screens) and an independent
-review (plot readability, concept clarity, and for a model from a paper fidelity to its pages). Fix
-and re-verify.
+review (plot readability, concept clarity, and for a model from a paper fidelity to its pages),
+followed by one focused check of the fixes. That file says when the review ends.
 
-**Done** means all three: the gate passes, the visual checklist was walked on real screenshots, and
-the review was answered. If a stage could not be done (no browser tool, no reviewer), the work is
-`DONE_WITH_CONCERNS` and the report names the stage that was skipped.
+**Done** needs fresh evidence for all three: the gate passed in a run made after the last edit, the
+visual checklist was walked on real screenshots, and the review's findings were answered. A stage
+that did not run is reported as **not run** with the reason; leaving it out reads as a pass. The
+gate is deterministic, so do not run it again hoping for a different result: read every failure,
+fix the causes, then run it once.
 
 ## Deliver
 

@@ -39,7 +39,7 @@ Start by hand with `/ccn-sim:scaffold ./my-sim`. → [Install & use](docs/GUIDE.
 
 - **One entry per model.** A model is `params` + `simulate()` + `views`; the sliders, playback and redraw are generated. → [contract](docs/GUIDE.md#the-model-contract--add-your-own-model-in-one-entry)
 - **Gated.** `validate.mjs` re-runs the same `engine.js` with analytic checks. → [validation](docs/GUIDE.md#validation--reproducibility)
-- **Evidence, not a claim.** A model from a paper says where each equation and parameter comes from, its check compares numbers the paper reports with the simulator, and the gate writes a fidelity report (`VERIFIED`, `DONE_WITH_CONCERNS`, `BLOCKED`). → [evidence](docs/GUIDE.md#evidence-that-a-model-is-the-papers)
+- **Evidence, not a claim.** A model from a paper says where each equation and parameter comes from, its check compares numbers the paper reports with the simulator, and the gate writes a fidelity report (`VERIFIED`, `NOT VERIFIED`, `INCONCLUSIVE`). → [evidence](docs/GUIDE.md#evidence-that-a-model-is-the-papers)
 - **Compare on the same axes.** `sweep` shows every view at four values of a parameter; `Pin` keeps a reference beside the live result; presets load the paper's values. → [using the page](skills/ccn-sim/assets/template/README.md#using-the-page)
 - **Lenses.** Each model class is shown as structure, then activity, then statistics. → [levels.md](skills/ccn-sim/references/levels.md)
 - **Zero build.** The app opens from `file://`, with a seeded RNG, linkable state and a one-page bundle. → [GUI tour](docs/GUIDE.md#a-tour-of-the-gui)

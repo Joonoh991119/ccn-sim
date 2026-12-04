@@ -142,7 +142,7 @@ A model built from a paper declares its `source` (citation, equations with page 
 deviations) and where each parameter comes from (`paper`, `assumed`, `inferred`). The page shows it
 under "Source and provenance". The gate then requires a check, and `t.target` compares numbers the
 paper reports with the simulator. `node validate.mjs --report` writes `FIDELITY.md` with a status
-per model (`VERIFIED`, `DONE_WITH_CONCERNS`, `BLOCKED`). The attractor example is the worked case:
+per model (`VERIFIED`, `NOT VERIFIED`, `INCONCLUSIVE`). The attractor example is the worked case:
 its constants and equations are from the Appendix of Wong & Wang (2006), and its check reads the
 attractor's position off Fig. 4B.
 
@@ -398,8 +398,8 @@ mixtures), and Brian2 / *Neuronal Dynamics* / Neuromatch (canonical neuron model
   [`references/gui-qc.md`](../skills/ccn-sim/references/gui-qc.md): a **visual checklist**
   (no clipped/overlapping text, ceiling/chance reference lines, accuracy clamped to `[chance,1]`,
   units on every axis, legends off the data, a colorbar on every heatmap, a loading overlay on
-  heavy screens) and a **two-axis review pass** (scientific-plot readability + concept clarity) —
-  fix and re-verify.
+  heavy screens) and **one independent review** (plot readability, concept clarity, fidelity to the
+  paper's pages) with one focused follow-up on its fixes.
 
 ```bash
 node skills/ccn-sim/assets/template/validate.mjs   # prints: ALL CHECKS PASSED
