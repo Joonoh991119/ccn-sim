@@ -196,6 +196,10 @@ if (byId.ddm) { tag = 'query-params'; await p.goto(pageUrl(T, '?model=ddm&p.z=2&
   await q.locator('#f_boom').click(); await q.waitForTimeout(400); const ok2 = !blank(await painted(q));
   await q.locator('#f_mode button').nth(1).click(); await q.waitForTimeout(400); const msg2 = await q.evaluate(() => (document.querySelector('#views [role="alert"]') || {}).textContent || '');
   check('simulate-error-shown', ok0 && /boom from the fixture/.test(msg) && n1 === 0 && ok2 && /returned no data/.test(msg2) && perr.length === 0, `broken fixture: simulate() throws -> "${msg.slice(52, 96)}" shown in the view area, views return when it runs again; no data -> "${msg2.slice(52, 87)}"; ${perr.length} page errors`);
+  await q.goto('about:blank'); await q.goto(pageUrl(dir, '?model=brokenseq&head=40')); await q.waitForTimeout(300); const h0 = +(await q.locator('#scrub').inputValue());
+  await q.locator('#f_boom').click(); await q.waitForTimeout(400); const shown = await q.evaluate(() => !!document.querySelector('#views [role="alert"]'));
+  await q.locator('#f_boom').click(); await q.waitForTimeout(400); const h1 = +(await q.locator('#scrub').inputValue());
+  check('playhead-after-error', h0 === 40 && shown && h1 === 40, `a playhead at ${h0} of 100 is at ${h1} after simulate() threw and then ran again`);
   await q.context().close(); }
 
 { tag = 'phone'; const ph = await newPage({ viewport: { width: 400, height: 800 } }); const over = [], low = [];
@@ -280,19 +284,21 @@ check('console-and-page-errors', errs.length === 0 && realWarns.length === 0, `$
 check('no-external-requests', reqs.length === 0, `${reqs.length} requests that are not file://${reqs.length ? ': ' + [...new Set(reqs)].slice(0, 5).join(' ') : ''}`);
 { tag = 'explore'; const q = await newPage();
   await q.goto(pageUrl(T, '?model=ddm&lens=sim&still=1')); await q.waitForTimeout(400);
-  const before = await q.locator('#tread').innerText();
+  const total = +(await q.locator('#scrub').getAttribute('max')), mid = Math.floor(total / 2);
+  await q.goto('about:blank'); await q.goto(pageUrl(T, `?model=ddm&lens=sim&head=${mid}`)); await q.waitForTimeout(400);
+  const before = await q.locator('#tread').innerText(), atMid = +(await q.locator('#scrub').inputValue()) === mid && mid > 0 && mid < total;
   await q.locator('#f_A').fill('2'); await q.locator('#f_A').press('Enter'); await q.waitForTimeout(600);
   const after = await q.locator('#tread').innerText(), playing = await q.locator('#playBtn').getAttribute('aria-label');
   const mod = await q.locator('#w_A').evaluate(el => el.classList.contains('mod') && !el.querySelector('.fbtn.reset').hidden);
   await q.locator('#w_A .fbtn.reset').click(); await q.waitForTimeout(500);
   const back = await q.locator('#f_A').inputValue(), unmod = await q.locator('#w_A').evaluate(el => !el.classList.contains('mod'));
-  check('playhead-kept', before === after && playing === 'Play' && mod && unmod && +back === 1, `a slider move keeps the playhead (${before} -> ${after}); the changed field is marked and its reset restores the default (${back})`);
+  check('playhead-kept', atMid && before === after && playing === 'Play' && mod && unmod && +back === 1, `a slider move keeps a playhead in the middle (${before} -> ${after}); the changed field is marked and its reset restores the default (${back})`);
   await q.locator('#w_A .fbtn.sweep').click(); await q.waitForTimeout(900);
-  const sw = await q.evaluate(() => ({ panes: [...document.querySelectorAll('#views .plot')].map(c => [...c.querySelectorAll('.pane.ref')].length), tags: [...document.querySelectorAll('#views .plot')][0] ? [...document.querySelectorAll('#views .plot')[0].querySelectorAll('.reftag')].map(t => t.textContent) : [], ranges: [...document.querySelectorAll('#views .plot')].map(c => [...c.querySelectorAll('.pane.ref canvas')].map(v => JSON.stringify((v.__frames || []).map(f => [f.x, f.y])))) }));
-  const sameAxes = sw.ranges.every(r => r.length > 1 && r.every(x => x === r[0] && x !== '[]'));
+  const sw = await q.evaluate(() => ({ panes: [...document.querySelectorAll('#views .plot')].map(c => [...c.querySelectorAll('.pane.ref')].length), tags: [...document.querySelectorAll('#views .plot')][0] ? [...document.querySelectorAll('#views .plot')[0].querySelectorAll('.reftag')].map(t => t.textContent) : [], ranges: [...document.querySelectorAll('#views .plot')].map(c => [...c.querySelectorAll('.pane.ref canvas')].map(v => JSON.stringify((v.__frames || []).map(f => [f.x, f.y, f.scale])))), own: [...document.querySelectorAll('#views .plot')].map(c => [...c.querySelectorAll('.pane.ref canvas')].map(v => JSON.stringify((v.__frames || []).map(f => f.bars)))) }));
+  const sameAxes = sw.ranges.every(r => r.length > 1 && r.every(x => x === r[0] && x !== '[]')), barsDiffer = sw.own.some(r => new Set(r).size > 1);
   await q.locator('#pinBtn').click(); await q.waitForTimeout(300);
   const pinOnly = await q.evaluate(() => [...document.querySelectorAll('#views .plot')].every(c => c.querySelectorAll('.pane.ref').length === 1) && document.querySelector('#w_A .fbtn.sweep').getAttribute('aria-pressed') === 'false');
-  check('sweep', sw.panes.length > 0 && sw.panes.every(n => n === 4) && new Set(sw.tags).size === 4 && sameAxes && pinOnly, `Sweep shows each view at 4 values (${sw.tags.join(' | ')}) on the same axes; Pin replaces the sweep`);
+  check('sweep', sw.panes.length > 0 && sw.panes.every(n => n === 4) && new Set(sw.tags).size === 4 && sameAxes && barsDiffer && pinOnly, `Sweep shows each view at 4 values (${sw.tags.join(' | ')}) on the same axes, and histograms whose own maxima differ are drawn to one scale; Pin replaces the sweep`);
   await q.goto(pageUrl(T, '?model=attractor&lens=dynamics&still=1')); await q.waitForTimeout(400);
   const src = await q.evaluate(() => ({ shown: !document.getElementById('sourceBox').hidden, cite: document.getElementById('sourceCite').textContent, eqs: document.querySelectorAll('#sourceEqs li').length, tags: [...document.querySelectorAll('#paramFields .prov')].map(t => t.textContent), chips: [...document.querySelectorAll('#presets .chip')].map(c => c.textContent) }));
   await q.locator('#presets .chip').nth(1).click(); await q.waitForTimeout(500);

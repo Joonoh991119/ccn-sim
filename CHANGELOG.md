@@ -69,6 +69,31 @@ fire model with the wrong constants and the blurb "reproduces Fig. 2" passed the
 - A fifth eval case, `from-notes-ground-truth`, builds from methods text with known firing rates and
   grades the fidelity report. The evals are still authored, not run.
 
+### Fixed after two independent reviews of this release
+
+- The report said `VERIFIED` while the gate failed: a check that threw after a passing target, a
+  failure elsewhere in the gate, or a run that stopped early and left the old `FIDELITY.md`. A
+  status is now `NOT VERIFIED` whenever the run fails, and a run that stops early rewrites the
+  report to say nothing is verified.
+- `--report engine.js` overwrote `engine.js`. `--report` now takes only a `.md` file, `--snapshot`
+  and `--against` only `.json`, and an unknown option stops the gate.
+- A target compared with 0 accepted any tolerance: it is now warned about and listed as an open
+  item. A tolerance above half of the paper's value fails. `from: 'assumed'` needs its reason.
+- Presets are simulated and drawn by the gate, must set a parameter, and must be whole numbers for
+  whole-number parameters. A sourced model with no preset is warned about.
+- The attractor check now also proves that `simulate()` is the step function whose fixed point is
+  compared with Fig. 4B, so changing the model's wiring fails the gate.
+- `Plot.niceTicks` did not end on an axis one rounding step wide, which exhausted memory in the
+  gate and would freeze the page. The loop is bounded.
+- Sweep and Pin drew every pane's tallest histogram bar at full height, so panes with different
+  counts looked the same. Histograms now share one bar scale; rasters, heatmaps and images keep
+  each pane's own axes instead of a shared axis they do not follow.
+- Sweep values are on the slider's own grid, and a lens switch reuses the sweep's runs.
+- A simulate error no longer sends the playhead to the end when the model runs again.
+- `?model=a&p.x=1#b` applied `p.x` to model `a` while opening `b`.
+- The scaffold script stops on an unknown option and checks the folder before it copies anything.
+- The `playhead-kept` browser test started at the end of the run, where it could not fail.
+
 ### Known and not done
 
 - A control that has no effect in the current lens is not marked.
@@ -77,6 +102,12 @@ fire model with the wrong constants and the blurb "reproduces Fig. 2" passed the
 - On a phone the plots and the sliders cannot be seen together.
 - Diagram views (`g.flow`, `g.graph`) clip text at the largest text size and at 390 px.
 - Installing the plugin still downloads `docs/` and `tests/`.
+- The gate cannot tell a measured value from a typed one in `t.target`, or whether a page reference
+  is right. The reviewer, who gets the paper's pages, checks both.
+- A sweep runs four simulations at once on the main thread, so a heavy model blocks the page while
+  it sweeps.
+- While a reference is shown, each view is drawn twice per frame to find the shared axes.
+- A view that draws a different number of plots at different parameter values keeps its own axes.
 
 ## 2.0.1
 

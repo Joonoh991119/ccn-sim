@@ -129,7 +129,8 @@ label for talks.
 **Pin** keeps the current result as a reference: every view then shows the pinned run beside the live
 one **on the same axes** (stacked on a phone), and one line names what changed since (a parameter,
 the seed). **sweep** on a slider shows every view at four values of that parameter, side by side on
-the same axes. Both work for every model with no extra code.
+the same axes. Both work for every model with no extra code. Curves and histograms share axes and
+bar scale; rasters, heatmaps, images and category bars keep each pane's own axes.
 
 Moving a slider keeps the playhead where it is, so the end state stays in view while you tune.
 Hover a plot to read values; **PNG** on a view and **Save data** on the rail get results out of the

@@ -180,7 +180,7 @@ provenance, each number from the source beside the simulator's, the deviations, 
 |---|---|
 | `VERIFIED` | the whole gate passes for the model and every number checked against the source is within tolerance |
 | `NOT VERIFIED` | anything in the gate fails for the model: schema, simulate, drawing, a parameter extreme, a check or a target |
-| `INCONCLUSIVE` | nothing fails, and no number from the source was measured: a check that does not exist is not a passing check |
+| `INCONCLUSIVE` | nothing fails, and no number from the source was measured on this model's `simulate()`: a check that does not exist is not a passing check |
 
 Assumed or inferred values and declared deviations are listed under "Open (needs a person)". They
 do not change the status; someone has to decide whether they are acceptable.
@@ -200,6 +200,7 @@ transcription or the target is wrong.
 | Preset buttons | set a named parameter set, for example the paper's values |
 | **sweep** on a field | show every view at 4 values of that parameter, side by side on the same axes |
 | **Pin** | keep the current result beside the live one, on the same axes, with a line naming what changed |
+| | Curves and histograms share axes and bar scale. Rasters, heatmaps, images and category bars keep each pane's own axes |
 | **New sample** | draw again with a new seed and the same parameters |
 | Hover a plot | read the x and y values under the pointer |
 | **PNG** on a view | save that view (with its pinned or swept panes) as an image |

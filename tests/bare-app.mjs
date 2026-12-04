@@ -108,7 +108,20 @@ const s6 = copy(); withSource(s6, { check: 'target' }); edit(s6, 'engine.js', s 
 { const r = spawnSync('node', ['validate.mjs', '--report'], { cwd: s6, encoding: 'utf8' }), out = strip((r.stdout || '') + (r.stderr || ''));
   check(r.status === 1 && /mymodel: NOT VERIFIED/.test(out), `a sourced model that fails the schema lint is NOT VERIFIED in the report even though its target passes (exit ${r.status})`); }
 const s7 = copy(); withSource(s7, { check: 'target' }); edit(s7, 'engine.checks.mjs', s => s.replace("0.632, d.curve[10][1], 0.001, 'Fig. 1'", "0.632, d.curve[10][1], 5, 'Fig. 1'"));
-{ const g = gate(s7); check(g.status === 1 && /is as large as the value/.test(g.out), `a target whose tolerance is larger than the value fails (exit ${g.status})`); }
+{ const g = gate(s7); check(g.status === 1 && /is more than half of the value/.test(g.out), `a target whose tolerance is larger than the value fails (exit ${g.status})`); }
+{ const sa = copy(); withSource(sa, { check: 'target' }); edit(sa, 'engine.checks.mjs', s => s.replace("0.001, 'Fig. 1');", "0.001, 'Fig. 1');\n    throw new Error('late');"));
+  const r = spawnSync('node', ['validate.mjs', '--report'], { cwd: sa, encoding: 'utf8' }), out = strip((r.stdout || '') + (r.stderr || ''));
+  check(r.status === 1 && /mymodel: NOT VERIFIED/.test(out), `a check that throws after a passing target is NOT VERIFIED in the report (exit ${r.status})`);
+  edit(sa, 'engine.js', s => s + '\n)(;\n'); const r2 = spawnSync('node', ['validate.mjs', '--report'], { cwd: sa, encoding: 'utf8' }), md = fs.readFileSync(path.join(sa, 'FIDELITY.md'), 'utf8');
+  check(r2.status === 1 && /nothing is verified/.test(md) && !/^## /m.test(md), `a run that stops early replaces the old FIDELITY.md instead of leaving it (exit ${r2.status})`); }
+{ const sb = copy(); withSource(sb, { check: 'target' }); const before = fs.readFileSync(path.join(sb, 'engine.js'), 'utf8');
+  const r = spawnSync('node', ['validate.mjs', '--report', 'engine.js'], { cwd: sb, encoding: 'utf8' }), r2 = spawnSync('node', ['validate.mjs', '--snapshot', '--report'], { cwd: sb, encoding: 'utf8' }), r3 = spawnSync('node', ['validate.mjs', '--reprot'], { cwd: sb, encoding: 'utf8' });
+  check(r.status === 1 && fs.readFileSync(path.join(sb, 'engine.js'), 'utf8') === before && r2.status === 1 && !fs.existsSync(path.join(sb, '--report')) && r3.status === 1 && /unknown option/.test(r3.stdout), `--report engine.js, --snapshot with no file and a misspelt option are refused and write nothing (exits ${r.status}, ${r2.status}, ${r3.status})`); }
+{ const sc = copy(); withSource(sc, { check: 'target' }); edit(sc, 'engine.checks.mjs', s => s.replace("0.001, 'Fig. 1');", "0.001, 'Fig. 1');\n    t.target('offset', 0, flat.curve[10][1], 1e9, 'Fig. 1');"));
+  const r = spawnSync('node', ['validate.mjs', '--report'], { cwd: sc, encoding: 'utf8' }), out = strip((r.stdout || '') + (r.stderr || ''));
+  check(/compares with 0/.test(out) && /mymodel: VERIFIED \(1 open\)/.test(out), `a target compared with 0 is warned about and listed as an open item, because its tolerance cannot be judged`); }
+{ const sd = copy(); withSource(sd, { check: 'target' }); edit(sd, 'engine.js', s => s.replace("from:'paper: Table 1, p. 4'", "from:'assumed'").replace("step:0.01, default:1, from", "step:1, int:true, default:1, from").replace("params:{ gain:1 } }]", "params:{ gain:2.5 } }]"));
+  const g = gate(sd); check(g.status === 1 && /each with its reason after the colon/.test(g.out) && /must be a whole number/.test(g.out), `'assumed' with no reason and a fractional preset for a whole-number parameter fail the schema lint (exit ${g.status})`); }
 const s8 = copy(); withSource(s8, { check: 'target' }); edit(s8, 'engine.js', s => s.replace("equations:[{ text:'y = 1 − exp(−g·x)', ref:'Eq. 1, p. 3' }]", 'equations:[]'));
 { const g = gate(s8); check(g.status === 1 && /source\.equations is empty/.test(g.out), `a source without equations fails the schema lint (exit ${g.status})`); }
 const s5 = copy(); withSource(s5, { check: 'target' }); edit(s5, 'engine.js', s => s.replace("from:'paper: Table 1, p. 4'", "from:'somewhere'").replace('presets:[{ name:\'Paper\', params:{ gain:1 } }]', "presets:[{ name:'Paper', params:{ gain:9 } }]"));

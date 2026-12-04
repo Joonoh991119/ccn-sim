@@ -35,6 +35,10 @@ mechanics) and `${CLAUDE_PLUGIN_ROOT}/skills/ccn-sim/references/levels.md`,
   inferred value as the paper's.
 - **The user decides.** You recommend; the user chooses the scope, any reduction and every value the
   paper does not give. A reduction or an assumed value the user has not seen is not approved.
+- **A target must measure the model.** The measured value in `t.target` comes from `t.sim` of the
+  model you built, at parameters inside its ranges. The gate cannot tell a typed-in number from a
+  measured one; the reviewer checks this. If the paper's number is a property of a building block
+  (a fixed point of the step function), also check that `simulate()` runs that building block.
 - **Never weaken a check to pass it.** If a target fails, the model or the transcription is wrong,
   or the target was read off wrongly. Find out which. Widening a tolerance or deleting a target is
   the user's decision, stated in the report.
@@ -112,7 +116,8 @@ one targeted follow-up rather than guessing.
    - `presets:` with at least the paper's own values, named for the figure or condition they give
    If you delegate to the `ccn-sim-builder` agent, **pass it the whole confirmed spec**: reference
    paths, the equations with their references, the parameter table with provenance, the targets,
-   the reduction, the screens and the target folder. The agent cannot ask the user anything; it
+   the reduction, the screens and the target folder, and say that the folder is already scaffolded.
+   The agent cannot ask the user anything; it
    returns open questions to you, and you put them to the user.
 
 ## Phase 4 — Verify against the paper
@@ -127,7 +132,8 @@ one targeted follow-up rather than guessing.
    Read the status it prints for each model:
    - `VERIFIED`: the gate passes and every target is within tolerance.
    - `NOT VERIFIED`: a check or a target fails, or the gate fails the model anywhere.
-   - `INCONCLUSIVE`: nothing fails, and no number from the paper was measured.
+   - `INCONCLUSIVE`: nothing fails, and no number from the paper was measured on this model's
+     `simulate()`.
    Assumed or inferred values and deviations are listed under "Open (needs a person)".
 3. **GUI QC**: walk `${CLAUDE_PLUGIN_ROOT}/skills/ccn-sim/references/gui-qc.md`: the visual
    checklist, then one independent review and one focused follow-up on its fixes. Give the reviewer

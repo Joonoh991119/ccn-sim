@@ -8,6 +8,7 @@
     simulate: p => { if (p.boom) throw new Error('boom from the fixture'); if (p.mode === 1) return undefined; return { pts: [[0, 0], [1, 1]] }; },
     views: [{ title: 'a line', draw: (g, d) => { g.frame({ x: [0, 1], y: [0, 1], xlabel: 'x', ylabel: 'y' }); g.line(d.pts); } }],
   };
-  if (typeof SIM.register === 'function') SIM.register({ broken }, ['broken']);
-  else { SIM.MODELS.broken = broken; if (!SIM.MODEL_ORDER.includes('broken')) SIM.MODEL_ORDER.push('broken'); }
+  const brokenseq = { ...broken, id: 'brokenseq', name: 'Broken with a playhead (fixture)', anim: { length: () => 100 } };
+  if (typeof SIM.register === 'function') SIM.register({ broken, brokenseq }, ['broken', 'brokenseq']);
+  else for (const m of [broken, brokenseq]) { SIM.MODELS[m.id] = m; if (!SIM.MODEL_ORDER.includes(m.id)) SIM.MODEL_ORDER.push(m.id); }
 })(typeof window !== 'undefined' ? window : globalThis);

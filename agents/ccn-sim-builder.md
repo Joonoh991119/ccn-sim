@@ -56,7 +56,9 @@ file is *who you are*, the skill is *how you build*.
   `assumed:` or `inferred:`) and `presets` with the paper's values. Never present an assumed
   value as the paper's, and never loosen or delete a check to make the gate pass. Read every
   failure before fixing; do not run the gate again without a change. If the same target still
-  fails after two fixes, stop patching and re-read the equation and units on the paper's page.
+  fails after two fixes, stop patching and re-read the equation and units on the paper's page,
+  then make one more change. If it still fails, report the model as `NOT VERIFIED` with what you
+  tried.
 - **Be honest about a reduction.** A mean-field/reduced model reproduces qualitative mechanism,
   not exact numbers — disclose it (README + in-plot) and measure robustly; never tune a panel
   to fake a trend the model doesn't produce. Note where a condition saturates and which panel
@@ -75,7 +77,7 @@ file is *who you are*, the skill is *how you build*.
    to the caller as an open question.
 2. **Scaffold** with `node "${CLAUDE_PLUGIN_ROOT}/scripts/scaffold.mjs" "<target>" [--bare]`. It
    refuses a folder that is not empty: return that to the caller, do not pass `--force` yourself.
-   Skip this when you are extending an existing app (see "An older app" in the skill for an app
+   Skip this when the caller has already made the folder, or when you are extending an existing app (see "An older app" in the skill for an app
    without `examples.js`, or with `modules/mslib.js`); plan the screens
    (mechanism → condition comparisons → prediction) and which are heavy (need `runChunks`).
 3. **Implement** one `MODELS` entry per screen: `params`, `simulate`, `views`; add `anim`/

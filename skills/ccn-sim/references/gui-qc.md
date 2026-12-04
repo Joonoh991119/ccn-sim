@@ -27,7 +27,8 @@ that violates it **fails the gate**, it is not left to a human walking the check
   working-memory reports concentrate toward the target). Prefer a check against an independent
   reference (a closed form, a second implementation, a Monte-Carlo estimate) over "the output is
   finite". For a paper, encode its *signatures*. These are what make the gate meaningful rather
-  than "it ran." A model with no dedicated check is a counted warning.
+  than "it ran." A model with no dedicated check is a counted warning; a model that declares a
+  `source` and has no check fails.
 
 Before a refactor of your own model, lock it: `node validate.mjs --snapshot before.json`, change
 the code, then `node validate.mjs --against before.json`.
@@ -115,10 +116,12 @@ rather than silently complying.
   and what the fixes touched. If it passes, the review is closed.
 - **Suggestions do not reopen it.** A style or layout preference is reported as optional, not
   looped on.
-- **No second full review** unless a defect is still open across the app, a fix broke something
-  the first review covered, or the user asks. Say which.
+- **At most two full reviews.** A second one needs a reason: a fix broke something the first
+  review covered, or the user asks. Say which. After the second, only focused checks; whatever is
+  still open is reported as open.
 - **The same defect after two fixes** means the cause is misread. Stop patching and go back to it
-  (for fidelity: the equation and units on the paper's page) before a third change.
+  (for fidelity: the equation and units on the paper's page), then make one more change. If that
+  fails too, report the defect as open with what you tried.
 - **Report what is still open** and why the review ended. A review limit never turns an open
   defect into a pass.
 
