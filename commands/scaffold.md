@@ -8,33 +8,23 @@ disable-model-invocation: true
 
 Create a new **ccn-sim** app from the bundled template and orient the user to edit it.
 
-Arguments: `$ARGUMENTS`. The first token is the target directory (default `./model-sim`). The
+Arguments: `$ARGUMENTS`. The first token is the target directory (default `./ccn-sim-app`). The
 flag `--bare` anywhere in the arguments asks for an app without the 21 worked examples. Anything
 else is an optional one-line description of the model to build.
 
 ### Steps
 
-1. Resolve the target dir (default `./model-sim`). Refuse to overwrite a non-empty existing dir
-   without confirmation.
-2. Copy the template:
+1. Run the scaffold script; it copies the template and, with `--bare`, removes the examples:
    ```bash
-   mkdir -p "<target>"
-   cp -R "${CLAUDE_PLUGIN_ROOT}/skills/ccn-sim/assets/template/." "<target>/"
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/scaffold.mjs" "<target>" [--bare]
    ```
-3. **Bare option** (`--bare`): delete `examples.js` and `examples.checks.mjs` from the target and
-   remove the `<script src="examples.js">` line from its `index.html` (the line is marked as
-   deletable). The page then holds only the models in `engine.js`. Until one is added the page shows
-   an empty state and `node validate.mjs` exits 1 with "no model is registered". In the target's
-   `README.md`, replace everything from "Ships with twenty-one examples" up to `## Files` with one
-   line saying the app was made without the worked examples and holds only the models in
-   `engine.js`, and drop the `examples.js` + `examples.checks.mjs` bullet under `## Files`.
-4. Confirm the scaffold: list the copied files (`index.html`, `engine.js`, `plot.js`,
-   `validate.mjs`, `README.md`, and `examples.js` unless bare) and, unless bare, run
-   `node validate.mjs` in the target to show the example models pass.
-5. **Then load the `ccn-sim` skill** and follow it to add the user's model: pin the equations,
-   add ONE `MODELS` entry in `engine.js` (`params` + `simulate(p,env)→data` + `views[]`, plus `anim`
-   if sequential), validate, and open `index.html`. If a model description was given, start on it;
-   the `ccn-sim-builder` agent can take it end to end.
+   It refuses a folder that is not empty and copies nothing. If it refuses, tell the user what is in
+   the folder and ask for another folder, or for permission to run it again with `--force`. Never
+   pass `--force` unasked.
+2. Unless bare, run `node validate.mjs` in the target to show the example models pass. A bare app
+   shows an empty state and the gate exits 1 with "no model is registered" until a model is added.
+3. **Then load the `ccn-sim` skill** and follow it to add the user's model. If a model description
+   was given, start on it; the `ccn-sim-builder` agent can take it end to end.
 
 Report the target path, how to open it (double-click `index.html`, or `python3 -m http.server`),
 and the one-entry edit point for adding a model.

@@ -86,6 +86,63 @@ const d10 = copy(); edit(d10, 'index.html', h => { must(h.includes('<script src=
 { const B = await import(pathToFileURL(path.join(d10, 'bundle.mjs')).href), b = B.bundle(d10, { title: 'Bare App Bundle' }), pr = B.bundleProblems(b.html);
   check(b.scripts.includes('engine.js') && pr.some(x => /url\(\)/.test(x)), `bundle: unquoted <script src=engine.js> inlined (${b.scripts.join(', ')}); relative url() reported (${pr.length} problem(s))`); }
 
+const withSource = (dir, { check }) => { makeBare(dir); addSkeleton(dir, { withCheck: check !== 'none' });
+  edit(dir, 'engine.js', s => { const at = "params:[ {name:'gain', label:'Gain', min:0, max:5, step:0.01, default:1} ],"; must(s.includes(at), 'the skeleton params line changed');
+    return s.replace(at, "params:[ {name:'gain', label:'Gain', min:0, max:5, step:0.01, default:1, from:'paper: Table 1, p. 4'} ],\n      source:{ cite:'A. Author (2020). A paper.', equations:[{ text:'y = 1 − exp(−g·x)', ref:'Eq. 1, p. 3' }] },\n      presets:[{ name:'Paper', params:{ gain:1 } }],"); });
+  if (check === 'target') edit(dir, 'engine.checks.mjs', s => { const at = "t.ok(flat.curve.every(q => q[1] === 0), 'gain 0 gives no response');"; must(s.includes(at), 'the skeleton check changed');
+    return s.replace(at, at + "\n    t.target('response at x = 1', 0.632, d.curve[10][1], 0.001, 'Fig. 1');"); }); };
+const s1 = copy(); withSource(s1, { check: 'none' });
+{ const g = gate(s1); check(g.status === 1 && /declares a source but has no analytic check/.test(g.out), `a model with a source and no check: gate exit ${g.status}, and it says why`); }
+const s2 = copy(); withSource(s2, { check: 'plain' });
+{ const g = gate(s2); check(g.status === 0 && /no number from the source is checked/.test(g.out) && /--- warnings \(repeated/.test(g.out), `a sourced model whose check has no t.target: gate exit ${g.status}, warned, and the warning is repeated at the end`); }
+{ const r = spawnSync('node', ['validate.mjs', '--report'], { cwd: s2, encoding: 'utf8' }), out = strip((r.stdout || '') + (r.stderr || ''));
+  check(r.status === 0 && /mymodel: INCONCLUSIVE/.test(out), `a sourced model with no number checked is INCONCLUSIVE in the report, not VERIFIED (exit ${r.status})`); }
+const s3 = copy(); withSource(s3, { check: 'target' });
+{ const r = spawnSync('node', ['validate.mjs', '--report'], { cwd: s3, encoding: 'utf8' }), out = strip((r.stdout || '') + (r.stderr || ''));
+  const md = fs.existsSync(path.join(s3, 'FIDELITY.md')) ? fs.readFileSync(path.join(s3, 'FIDELITY.md'), 'utf8') : '';
+  check(r.status === 0 && /mymodel: VERIFIED/.test(out) && /\| response at x = 1 \| 0\.632 \| 0\.6321 \|/.test(md) && /Eq\. 1, p\. 3/.test(md) && /paper: Table 1, p\. 4/.test(md), `a sourced model with a passing target: --report writes FIDELITY.md with the paper value beside the simulator's, status VERIFIED (exit ${r.status})`); }
+const s4 = copy(); withSource(s4, { check: 'target' }); edit(s4, 'engine.js', s => s.split('1-Math.exp(-p.gain*x)').join('1-Math.exp(-0.8*p.gain*x)'));
+{ const r = spawnSync('node', ['validate.mjs', '--report'], { cwd: s4, encoding: 'utf8' }), out = strip((r.stdout || '') + (r.stderr || ''));
+  check(r.status === 1 && /mymodel: NOT VERIFIED/.test(out), `a sourced model whose equation is wrong by 20%: the target fails, exit ${r.status}, status NOT VERIFIED`); }
+const s6 = copy(); withSource(s6, { check: 'target' }); edit(s6, 'engine.js', s => s.replace("min:0, max:5, step:0.01, default:1, from", "min:0, max:5, step:0.01, default:9, from"));
+{ const r = spawnSync('node', ['validate.mjs', '--report'], { cwd: s6, encoding: 'utf8' }), out = strip((r.stdout || '') + (r.stderr || ''));
+  check(r.status === 1 && /mymodel: NOT VERIFIED/.test(out), `a sourced model that fails the schema lint is NOT VERIFIED in the report even though its target passes (exit ${r.status})`); }
+const s7 = copy(); withSource(s7, { check: 'target' }); edit(s7, 'engine.checks.mjs', s => s.replace("0.632, d.curve[10][1], 0.001, 'Fig. 1'", "0.632, d.curve[10][1], 5, 'Fig. 1'"));
+{ const g = gate(s7); check(g.status === 1 && /is more than half of the value/.test(g.out), `a target whose tolerance is larger than the value fails (exit ${g.status})`); }
+{ const sa = copy(); withSource(sa, { check: 'target' }); edit(sa, 'engine.checks.mjs', s => s.replace("0.001, 'Fig. 1');", "0.001, 'Fig. 1');\n    throw new Error('late');"));
+  const r = spawnSync('node', ['validate.mjs', '--report'], { cwd: sa, encoding: 'utf8' }), out = strip((r.stdout || '') + (r.stderr || ''));
+  check(r.status === 1 && /mymodel: NOT VERIFIED/.test(out), `a check that throws after a passing target is NOT VERIFIED in the report (exit ${r.status})`);
+  edit(sa, 'engine.js', s => s + '\n)(;\n'); const r2 = spawnSync('node', ['validate.mjs', '--report'], { cwd: sa, encoding: 'utf8' }), md = fs.readFileSync(path.join(sa, 'FIDELITY.md'), 'utf8');
+  check(r2.status === 1 && /nothing is verified/.test(md) && !/^## /m.test(md), `a run that stops early replaces the old FIDELITY.md instead of leaving it (exit ${r2.status})`); }
+{ const sb = copy(); withSource(sb, { check: 'target' }); const before = fs.readFileSync(path.join(sb, 'engine.js'), 'utf8');
+  const r = spawnSync('node', ['validate.mjs', '--report', 'engine.js'], { cwd: sb, encoding: 'utf8' }), r2 = spawnSync('node', ['validate.mjs', '--snapshot', '--report'], { cwd: sb, encoding: 'utf8' }), r3 = spawnSync('node', ['validate.mjs', '--reprot'], { cwd: sb, encoding: 'utf8' });
+  check(r.status === 1 && fs.readFileSync(path.join(sb, 'engine.js'), 'utf8') === before && r2.status === 1 && !fs.existsSync(path.join(sb, '--report')) && r3.status === 1 && /unknown option/.test(r3.stdout), `--report engine.js, --snapshot with no file and a misspelt option are refused and write nothing (exits ${r.status}, ${r2.status}, ${r3.status})`); }
+{ const sc = copy(); withSource(sc, { check: 'target' }); edit(sc, 'engine.checks.mjs', s => s.replace("0.001, 'Fig. 1');", "0.001, 'Fig. 1');\n    t.target('offset', 0, flat.curve[10][1], 1e9, 'Fig. 1');"));
+  const r = spawnSync('node', ['validate.mjs', '--report'], { cwd: sc, encoding: 'utf8' }), out = strip((r.stdout || '') + (r.stderr || ''));
+  check(/compares with 0/.test(out) && /mymodel: VERIFIED \(1 open\)/.test(out), `a target compared with 0 is warned about and listed as an open item, because its tolerance cannot be judged`); }
+{ const sd = copy(); withSource(sd, { check: 'target' }); edit(sd, 'engine.js', s => s.replace("from:'paper: Table 1, p. 4'", "from:'assumed'").replace("step:0.01, default:1, from", "step:1, int:true, default:1, from").replace("params:{ gain:1 } }]", "params:{ gain:2.5 } }]"));
+  const g = gate(sd); check(g.status === 1 && /each with its reason after the colon/.test(g.out) && /must be a whole number/.test(g.out), `'assumed' with no reason and a fractional preset for a whole-number parameter fail the schema lint (exit ${g.status})`); }
+const s8 = copy(); withSource(s8, { check: 'target' }); edit(s8, 'engine.js', s => s.replace("equations:[{ text:'y = 1 − exp(−g·x)', ref:'Eq. 1, p. 3' }]", 'equations:[]'));
+{ const g = gate(s8); check(g.status === 1 && /source\.equations is empty/.test(g.out), `a source without equations fails the schema lint (exit ${g.status})`); }
+const s5 = copy(); withSource(s5, { check: 'target' }); edit(s5, 'engine.js', s => s.replace("from:'paper: Table 1, p. 4'", "from:'somewhere'").replace('presets:[{ name:\'Paper\', params:{ gain:1 } }]', "presets:[{ name:'Paper', params:{ gain:9 } }]"));
+{ const g = gate(s5); check(g.status === 1 && /needs from: 'paper: <where>'/.test(g.out) && /'gain' = 9 is outside/.test(g.out), `a parameter without provenance and a preset out of range fail the schema lint (exit ${g.status})`); }
+
+if (SRC === path.resolve(DEFAULT_TEMPLATE)) {
+  const { scaffold } = await import(pathToFileURL(path.resolve(SRC, '../../../../scripts/scaffold.mjs')).href);
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'ccn-scaffold-')); tmp.push(base);
+  const full = scaffold(path.join(base, 'full')), bare = scaffold(path.join(base, 'bare'), { bare: true });
+  { const g = gate(full.dir); check(g.status === 0 && new RegExp(`models: ${N} registered`).test(g.out), `scaffold: a full app passes the gate with ${N} models (exit ${g.status})`); }
+  { const g = gate(bare.dir), md = fs.readFileSync(path.join(bare.dir, 'README.md'), 'utf8');
+    check(g.status === 1 && /no model is registered/.test(g.out) && !fs.existsSync(path.join(bare.dir, 'examples.js')) && !/<script src="examples\.js"/.test(fs.readFileSync(path.join(bare.dir, 'index.html'), 'utf8')) && /made without the worked examples/.test(md) && !/Ships with twenty-one/.test(md), 'scaffold --bare: no examples file, no script line, the README says so, and the gate asks for a model'); }
+  fs.writeFileSync(path.join(bare.dir, 'engine.js'), 'MINE');
+  let refused = ''; try { scaffold(bare.dir); } catch (e) { refused = e.message; }
+  check(/is not empty/.test(refused) && /Nothing was copied/.test(refused) && fs.readFileSync(path.join(bare.dir, 'engine.js'), 'utf8') === 'MINE', 'scaffold refuses a folder that is not empty and leaves the engine.js there untouched');
+  const forced = scaffold(bare.dir, { force: true });
+  check(fs.readFileSync(path.join(bare.dir, 'engine.js'), 'utf8') !== 'MINE' && forced.backup && fs.readFileSync(path.join(forced.backup, 'engine.js'), 'utf8') === 'MINE', 'scaffold --force overwrites, and only then, and keeps a copy of what it replaced');
+  const repo = path.join(base, 'repo'); fs.mkdirSync(path.join(repo, '.git'), { recursive: true });
+  check(!!scaffold(repo).files.length, 'scaffold accepts a folder that holds only .git');
+}
+
 if (PW) {
   const require = createRequire(PW + '/'); const { chromium } = require('playwright');
   const browser = await launch(chromium, A);

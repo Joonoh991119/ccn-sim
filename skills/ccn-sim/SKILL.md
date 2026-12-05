@@ -1,20 +1,20 @@
 ---
 name: ccn-sim
 description: >-
-  Build a self-contained, no-build web GUI that turns any parameterised model into an
-  interactive explorer: a slider per parameter (or a condition toggle) re-runs the simulation
+  Build a self-contained, no-build web simulator for a cognitive or computational
+  neuroscience model: a slider per parameter (or a condition toggle) re-runs the simulation
   live, in views the MODEL defines, with no fixed graphic or axis. Covers Bayesian and
   ideal observers, neurons, drift-diffusion and other decision models, reinforcement
-  learning, POMDPs, networks and attractors, oscillators, vision stacks, attention,
-  epidemics and any Monte-Carlo or dynamical process. Use it whenever the user wants a
-  simulator, a parameter explorer, "see how the result changes as I tune X", "turn these
-  equations into something I can play with", an interactive figure or a teaching demo, and
-  when adding a model, a view or an animation to an existing ccn-sim app, even if they
-  never say "GUI". When a paper or reference is handed over to be turned into a simulator,
+  learning, POMDPs, networks and attractors, oscillators, vision stacks and attention, and
+  the same harness serves any other parameterised dynamical or Monte-Carlo model. Use it
+  whenever the user wants a simulator or parameter explorer for a model of perception,
+  decision, learning, memory or neural dynamics, "see how the result changes as I tune X",
+  "turn these equations into something I can play with", a teaching demo, and when adding a model, a view or an animation to an existing ccn-sim
+  app, even if they never say "GUI". When a paper or reference is handed over to be turned into a simulator,
   the paper-to-sim skill is the front door and drives this one.
 ---
 
-# ccn-sim — interactive model explorers (any model, any view)
+# ccn-sim — interactive simulators for cognitive computational neuroscience models
 
 ## What you build, and the one idea
 
@@ -47,7 +47,10 @@ the choices produce.
   single-cell and population activity, the representation, attractor dynamics. The per-class
   catalogue is `references/levels.md`.
 - **Compare.** A parameter sweep drawn as coloured curves or a heatmap, and a model toggle, are the
-  payoff. Reproducing a specific figure is at most a check.
+  payoff. The `sweep` button on each numeric field gives every model a one-parameter sweep for free.
+- **Check against the source.** The paper's figures and numbers are not the layout to copy; they
+  are the evidence. A model built from a paper declares its `source`, says where each parameter
+  comes from, and its check compares numbers from the paper with the simulator (`t.target`).
 
 ## Angles as first-class UI: `lenses`
 
@@ -100,12 +103,16 @@ README.md           quick start for the copied app.
 `MODEL_ORDER` in `examples.js`) hides that example: its tab and its analytic check are dropped and
 the gate warns. Pick a distinct id unless replacing the example is the point.
 
-**An app made before 1.22.** If the folder has no `examples.js` and no `engine.checks.mjs` (every
-model sits in `engine.js`), it is the old layout, and its `validate.mjs` never reads
-`engine.checks.mjs`. There, add the model to `engine.js` (`MODELS` and `MODEL_ORDER`) and write its
-check inside that app's `validate.mjs`, next to the existing ones. Pin, Copy link, links and
-`bundle.mjs` do not exist in such an app; do not promise them. Moving it to the current layout is
-a separate job: ask the user first.
+**An older app.** Look before you extend one.
+- `modules/mslib.js` in the folder means it was made by model-scope, before 2.0: its library is
+  `MSLIB`, not `CCNLIB`. Use `MSLIB.*` in that app, and do not expect `source`, `presets`, Sweep or
+  `--report` there.
+- No `examples.js` and no `engine.checks.mjs` (every model sits in `engine.js`) means the layout
+  before 1.22: its `validate.mjs` never reads `engine.checks.mjs`. Add the model to `engine.js`
+  (`MODELS` and `MODEL_ORDER`) and write its check inside that app's `validate.mjs`. Pin, Copy link
+  and `bundle.mjs` do not exist there; do not promise them.
+
+Moving an old app to the current template is a separate job: ask the user first.
 
 ## The model contract: the one place you edit
 
@@ -230,17 +237,33 @@ You get these without writing code; mention them in the report rather than rebui
 `node validate.mjs` loads exactly what `index.html` loads, with the real `plot.js`. For every model
 it lints the schema, runs `simulate()` and requires the same result for the same seed, draws every
 view at defaults and at each control's min and max, and runs the analytic checks in each
-`X.checks.mjs` beside an `X.js` the page loads. Add a check for each of your models to
-`engine.checks.mjs` where one exists (a closed form, a conservation law, a known limit), preferably
-against an independent reference rather than "the output is finite". A model without one is a
-counted warning, not a failure, so do not write a vacuous check to silence it.
-`--snapshot f.json` / `--against f.json` lock your model's numbers before a refactor.
+`X.checks.mjs` beside an `X.js` the page loads. Write a check for each of your models in
+`engine.checks.mjs`: a closed form, a conservation law, a known limit, and for a model from a paper
+`t.target(label, paperValue, measured, tolerance, where)` for numbers the paper reports. The check
+must be able to fail: "the output is finite" and `t.ok(true)` are not checks.
+- A model **with a `source`** and no check **fails** the gate; with a check and no `t.target` it
+  warns that no number from the source is checked.
+- A model without a `source` and without a check is a counted warning.
+- `--report` writes `FIDELITY.md`: per sourced model its equations and references, the parameter
+  table with provenance, paper value against simulator value, deviations, and a status
+  (`VERIFIED`, `NOT VERIFIED`, `INCONCLUSIVE`), with assumed values and deviations listed as open
+  items.
+- `--snapshot f.json` / `--against f.json` lock your model's numbers before a refactor.
+
+Never loosen, delete or special-case a check to make the gate pass. A failing target means the
+model, the transcription or the target is wrong; find out which and say so.
 
 Then run the QC pipeline in `references/gui-qc.md`: the visual checklist (no clipped or overlapping
 text, ceiling and chance lines, accuracy clamped to `[chance, 1]`, units on every axis, legends off
 the data, a colorbar on every heatmap, a loading overlay on heavy screens) and an independent
-two-axis review (plot readability and concept clarity). Fix and re-verify. The gate must pass before
-you call the work done.
+review (plot readability, concept clarity, and for a model from a paper fidelity to its pages),
+followed by one focused check of the fixes. That file says when the review ends.
+
+**Done** needs fresh evidence for all three: the gate passed in a run made after the last edit, the
+visual checklist was walked on real screenshots, and the review's findings were answered. A stage
+that did not run is reported as **not run** with the reason; leaving it out reads as a pass. The
+gate is deterministic, so do not run it again hoping for a different result: read every failure,
+fix the causes, then run it once.
 
 ## Deliver
 
@@ -253,8 +276,9 @@ template's `README.md`.
 
 ## How to start
 
-1. **Scaffold**: copy `${CLAUDE_SKILL_DIR}/assets/template` into the target folder (or let the user
-   type `/ccn-sim:scaffold <dir>`). It runs with the 21 worked examples, which span behavioural,
+1. **Scaffold**: `node "${CLAUDE_PLUGIN_ROOT}/scripts/scaffold.mjs" <dir> [--bare]` (or let the
+   user type `/ccn-sim:scaffold <dir>`). It refuses a folder that is not empty; ask the user before
+   `--force`. It runs with the 21 worked examples, which span behavioural,
    single-neuron, sensory, network and macro scales and every idiom (lens switch, continuous `anim`,
    process-mode `stages`, a model toggle with a metric heatmap). Keep them while you learn from them;
    remove them for a focused app.

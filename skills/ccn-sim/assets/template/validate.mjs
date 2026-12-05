@@ -4,13 +4,25 @@ import { pageScripts, isRemote, stripJsComments as stripComments } from './page.
 
 const HERE = new URL('./', import.meta.url);
 const ARGV = process.argv.slice(2);
-const optOf = f => { const i = ARGV.indexOf(f); return i >= 0 ? ARGV[i + 1] : undefined; };
-const SCAN_LIMIT = 3000, STUB_CANVAS = [600, 400], SNAPSHOT_SEED = 'seed-1';
+const optOf = f => { const i = ARGV.indexOf(f), v = i >= 0 ? ARGV[i + 1] : undefined; return v !== undefined && !v.startsWith('--') ? v : undefined; };
+const FLAGS = ['--report', '--snapshot', '--against'];
+const MAX_REL_TOL = 0.5, SCAN_LIMIT = 3000, STUB_CANVAS = [600, 400], SNAPSHOT_SEED = 'seed-1';
+const PROVENANCE = ['paper', 'assumed', 'inferred'];
 let fails = 0, warns = 0;
+const WARNINGS = [];
 const ok = b => (b ? '\x1b[32mPASS\x1b[0m' : (fails++, '\x1b[31mFAIL\x1b[0m'));
-const warn = msg => { warns++; console.log(`  \x1b[33m⚠ ${msg}\x1b[0m`); };
-const finish = () => { console.log(`\n${fails === 0 ? '\x1b[32m✓ ALL CHECKS PASSED\x1b[0m' : `\x1b[31m✗ ${fails} FAILED\x1b[0m`}${warns ? `  (${warns} warning${warns > 1 ? 's' : ''})` : ''}\n`); process.exit(fails === 0 ? 0 : 1); };
+const warn = msg => { warns++; WARNINGS.push(msg); console.log(`  \x1b[33m⚠ ${msg}\x1b[0m`); };
+const REPORT_FILE = ARGV.includes('--report') ? (optOf('--report') || fileURLToPath(new URL('FIDELITY.md', HERE))) : null;
+const reportable = REPORT_FILE === null || /\.md$/i.test(REPORT_FILE);
+let beforeFinish = () => { if (REPORT_FILE && reportable) fs.writeFileSync(REPORT_FILE, '# Fidelity report\n\nThe gate stopped before any model was checked, so nothing is verified. Run `node validate.mjs --report` and read its output.\n'); };
+const finish = () => { beforeFinish();
+  if (WARNINGS.length) { console.log('\n--- warnings (repeated so they are not lost above) ---'); WARNINGS.forEach(w => console.log(`  \x1b[33m⚠ ${w}\x1b[0m`)); }
+  console.log(`\n${fails === 0 ? '\x1b[32m✓ ALL CHECKS PASSED\x1b[0m' : `\x1b[31m✗ ${fails} FAILED\x1b[0m`}${warns ? `  (${warns} warning${warns > 1 ? 's' : ''})` : ''}\n`); process.exit(fails === 0 ? 0 : 1); };
 const fatal = msg => { console.log(`  ${msg}   [${ok(false)}]`); finish(); };
+{ const unknown = ARGV.filter(a => a.startsWith('--') && !FLAGS.includes(a));
+  if (unknown.length) fatal(`unknown option ${unknown.join(', ')}: the options are ${FLAGS.join(', ')}`);
+  if (!reportable) fatal(`--report writes Markdown and '${REPORT_FILE}' does not end in .md, so nothing was written`);
+  for (const f of ['--snapshot', '--against']) if (ARGV.includes(f) && !/\.json$/i.test(optOf(f) || '')) fatal(`${f} needs a file name that ends in .json`); }
 
 const INK = new Set(['stroke', 'fill', 'fillRect', 'strokeRect', 'fillText', 'strokeText', 'drawImage', 'putImageData']);
 let REC = null;
@@ -182,6 +194,26 @@ function lintModel(key, m) {
       if (!isNum(s.default) || s.default < s.min || s.default > s.max) bad.push(`param '${n}' default ${s.default} is outside [${s.min}, ${s.max}]`);
       if (s.int && isNum(s.default) && !Number.isInteger(s.default)) bad.push(`int param '${n}' has a non-integer default`); }
   }
+  const provOf = s => typeof s.from !== 'string' ? null : PROVENANCE.find(k => s.from.startsWith(k + ':') && s.from.slice(k.length + 1).trim()) || null;
+  if (m.source !== undefined) { const S = m.source;
+    if (!S || typeof S !== 'object' || typeof S.cite !== 'string' || !S.cite.trim()) bad.push("source needs cite: the reference this model implements");
+    else { if (!Array.isArray(S.equations) || !S.equations.length) bad.push('source.equations is empty: list each equation the model implements as { text, ref }');
+      else if (!(S.equations.every(e => e && typeof e.text === 'string' && e.text.trim() && typeof e.ref === 'string' && e.ref.trim()))) bad.push('source.equations: each needs text (the equation as written) and ref (where in the source, e.g. "Eq. 3, p. 5")');
+      if (/[\r\n]/.test(S.cite) || (Array.isArray(S.equations) && S.equations.some(e => e && /[\r\n]/.test(String(e.text) + String(e.ref))))) bad.push('source.cite and the equations must each be one line');
+      if (S.deviations !== undefined && !(Array.isArray(S.deviations) && S.deviations.every(d => typeof d === 'string' && d.trim()))) bad.push('source.deviations must be a list of sentences');
+      for (const s of (m.params || [])) if (s && !provOf(s)) bad.push(`param '${s.name}' needs from: 'paper: <where>', 'assumed: <why>' or 'inferred: <how>', each with its reason after the colon (the model declares a source)`); } }
+  if (m.presets !== undefined) {
+    if (!Array.isArray(m.presets) || !m.presets.length) bad.push('presets must be a non-empty list');
+    else { const byName = Object.fromEntries((m.params || []).filter(s => s && s.name).map(s => [s.name, s])), names = new Set();
+      m.presets.forEach((P, i) => { if (!P || typeof P.name !== 'string' || !P.name.trim()) { bad.push(`preset ${i} has no name`); return; }
+        if (names.has(P.name)) bad.push(`preset '${P.name}' is declared twice`); names.add(P.name);
+        if (!P.params || typeof P.params !== 'object' || !Object.keys(P.params).length) { bad.push(`preset '${P.name}' sets no parameter`); return; }
+        for (const [k, v] of Object.entries(P.params)) { const sp = byName[k];
+          if (!sp) bad.push(`preset '${P.name}' sets '${k}', which is not a parameter`);
+          else if (sp.type === 'bool') { if (typeof v !== 'boolean') bad.push(`preset '${P.name}': '${k}' must be true or false`); }
+          else if (sp.type === 'enum') { if (!Number.isInteger(v) || v < 0 || v >= (sp.options || []).length) bad.push(`preset '${P.name}': '${k}' must be an option index`); }
+          else if (!isNum(v) || v < sp.min || v > sp.max) bad.push(`preset '${P.name}': '${k}' = ${v} is outside [${sp.min}, ${sp.max}]`);
+          else if (sp.int && !Number.isInteger(v)) bad.push(`preset '${P.name}': '${k}' = ${v} must be a whole number`); } }); } }
   const lintViews = (where, views) => { if (!Array.isArray(views) || !views.length) { bad.push(`${where} has no views`); return; }
     views.forEach((v, i) => { if (!v || typeof v.draw !== 'function') bad.push(`${where} view ${i} has no draw()`); if (!v || typeof v.title !== 'string' || !v.title.trim()) bad.push(`${where} view ${i} has no title`); }); };
   if (m.lenses) { const keys = Object.keys(m.lenses); if (!keys.length) bad.push('lenses is empty');
@@ -206,7 +238,7 @@ if (ORDER.length === 0) fatal('no model is registered — add one to MODELS and 
   const clash = []; for (const id of ORDER) for (const k of Object.keys(lensOf(id) || {})) { const r = resolve(id + '-' + k); if (r !== id + ' lens ' + k) clash.push(`#${id}-${k} opens ${r}, not ${id} lens ${k}: rename the id or the lens key`); }
   console.log(`  every #model-lens link opens its own screen   [${ok(clash.length === 0)}]`); clash.forEach(c => console.log('    ' + c));
 }
-const usable = [];
+const usable = [], BROKEN = new Set();
 for (const id of ORDER) {
   const m = SIM.MODELS[id], lint = lintModel(id, m), p = def(id);
   let data, threw = null; try { data = m.simulate({ ...p }, env('v-' + id, p)); } catch (e) { threw = e; }
@@ -221,29 +253,31 @@ for (const id of ORDER) {
   if (detErr) console.log(`    simulate() threw with another seed ('det-${id}'): ${(detErr && detErr.message) || detErr}`);
   else if (ran && !same) console.log('    two runs with the same seed returned different data — draw every random number from env.rng / trialRng(env.seed, k)');
   if (ran && viewsOk) usable.push(id);
+  if (lint.length || !ran || !viewsOk || !same) BROKEN.add(id);
 }
 
 console.log('\n--- view render at defaults (draws · finite axes · colorbar on heatmaps · not empty) ---');
 for (const id of usable) {
   const m = SIM.MODELS[id], p = def(id);
-  let data; try { data = m.simulate({ ...p }, env('r-' + id, p)); } catch (e) { console.log(`  ${label(m)}[${ok(false)}]  simulate() threw with seed 'r-${id}' (it ran with 'v-${id}'): ${(e && e.message) || e}`); continue; }
-  const r = renderModel(m, p, data, { nonEmpty: true });
+  let data; try { data = m.simulate({ ...p }, env('r-' + id, p)); } catch (e) { BROKEN.add(id); console.log(`  ${label(m)}[${ok(false)}]  simulate() threw with seed 'r-${id}' (it ran with 'v-${id}'): ${(e && e.message) || e}`); continue; }
+  const r = renderModel(m, p, data, { nonEmpty: true }); if (!r.good) BROKEN.add(id);
   console.log(`  ${label(m)}[${ok(r.good)}]  ${r.draws} draws${r.text}`);
   r.threw.forEach(f => console.log('    ' + f.tag + ': ' + f.msg));
 }
 
-console.log('\n--- parameter extremes (simulate stays finite, views still draw, at each control min/max) ---');
+console.log('\n--- parameter extremes and presets (simulate stays finite, views still draw, at each control min/max and each preset) ---');
 for (const id of usable) {
   const m = SIM.MODELS[id], base = def(id), bad = []; let draws = 0;
-  for (const s of (m.params || [])) for (const v of extremesOf(s)) {
-    const p = { ...base, [s.name]: v };
+  const cases = (m.params || []).flatMap(s => extremesOf(s).map(v => [`${s.name}=${v}`, { ...base, [s.name]: v }])).concat((m.presets || []).map(P => [`preset '${P.name}'`, { ...base, ...P.params }]));
+  for (const [what, p] of cases) {
     try {
-      const d = m.simulate({ ...p }, env('p-' + id + '-' + s.name + v, p));
-      if (!d || typeof d !== 'object') { bad.push(`${s.name}=${v}(no data)`); continue; }
-      if (!allFinite(d)) bad.push(`${s.name}=${v}(non-finite data)`);
-      const r = renderModel(m, p, d); draws += r.draws; if (!r.good) bad.push(`${s.name}=${v}(views:${r.text.replace(/\s+/g, ' ')}${r.threw.length ? ' — ' + r.threw[0].msg : ''})`);
-    } catch (e) { bad.push(`${s.name}=${v}: ${e.message}`); }
+      const d = m.simulate({ ...p }, env('p-' + id + '-' + what.replace('=', ''), p));
+      if (!d || typeof d !== 'object') { bad.push(`${what}(no data)`); continue; }
+      if (!allFinite(d)) bad.push(`${what}(non-finite data)`);
+      const r = renderModel(m, p, d); draws += r.draws; if (!r.good) bad.push(`${what}(views:${r.text.replace(/\s+/g, ' ')}${r.threw.length ? ' — ' + r.threw[0].msg : ''})`);
+    } catch (e) { bad.push(`${what}: ${e.message}`); }
   }
+  if (bad.length) BROKEN.add(id);
   console.log(`  ${label(m)}[${ok(!bad.length)}]  ${draws} draws` + (bad.length ? '  ' + bad.slice(0, 3).join(' | ') : ''));
 }
 
@@ -252,8 +286,15 @@ let nAsserts = 0;
 const toolkit = {
   SIM, Plot, L: CCNLIB, env, def, rel,
   has: id => !!SIM.MODELS[id] && !(SHADOWED[checkScript] || []).includes(id),
-  sim: (id, over, seed) => { const p = { ...def(id), ...(over || {}) }; return SIM.MODELS[id].simulate({ ...p }, env(seed, p)); },
-  ok: (cond, text) => { nAsserts++; console.log(`    ${text}   [${ok(!!cond)}]`); },
+  sim: (id, over, seed) => { if (checkId === id) RAN_OWN.add(id); const p = { ...def(id), ...(over || {}) }; return SIM.MODELS[id].simulate({ ...p }, env(seed, p)); },
+  ok: (cond, text) => { nAsserts++; if (checkId) (CHECK_LINES[checkId] = CHECK_LINES[checkId] || []).push([!!cond, text]); console.log(`    ${text}   [${ok(!!cond)}]`); },
+  target: (label, paper, got, tol, ref) => { nAsserts++;
+    const why = !(typeof ref === 'string' && ref.trim()) ? 'it does not say where in the source the number is (5th argument)' : !(isNum(tol) && tol >= 0) ? 'the tolerance is not a number' : (isNum(paper) && paper !== 0 && tol > Math.abs(paper) * MAX_REL_TOL) ? `a tolerance of ${tol} is more than half of the value ${paper}, so it checks too little` : null;
+    if (why) { if (checkId) (TARGETS[checkId] = TARGETS[checkId] || []).push({ label, paper, got, tol, ref: ref || '', pass: false }); console.log(`    target "${label}" is not a check: ${why}   [${ok(false)}]`); return; }
+    const pass = isNum(paper) && isNum(got) && Math.abs(got - paper) <= tol;
+    if (checkId) (TARGETS[checkId] = TARGETS[checkId] || []).push({ label, paper, got, tol, ref: ref || '', pass });
+    if (paper === 0) warn(`${checkId || 'core'}: target "${label}" compares with 0, so the gate cannot judge its tolerance (±${tol}); a person must`);
+    console.log(`    paper ${paper} vs simulator ${isNum(got) ? +got.toPrecision(4) : got} (±${tol}) — ${label}${ref ? ' [' + ref + ']' : ''}   [${ok(pass)}]`); },
   info: text => console.log(`    ${text}`),
 };
 
@@ -271,7 +312,7 @@ const CORE_CHECKS = t => {
       'Plot.histify: values land in their own bin, out-of-range values are dropped, bin width snaps to the quantum'); }
 };
 
-const MODEL_CHECKS = {}, CHECK_SRC = {}, CHECK_FILES = []; let checkScript = null;
+const MODEL_CHECKS = {}, CHECK_SRC = {}, CHECK_FILES = [], CHECK_LINES = {}, TARGETS = {}, RAN_OWN = new Set(); let checkScript = null, checkId = null;
 for (const s of scripts) {
   if (isRemote(s) || !/\.js$/i.test(s)) continue;
   const file = s.replace(/\.js$/i, '.checks.mjs'), url = new URL(file, HERE);
@@ -417,13 +458,21 @@ const LIBRARY_CHECKS = t => {
     t.ok(Math.abs(o.E - (0.3 + dt * (-0.3 + S(12 * 0.3 - 10 * 0.2 + 1)) / 1)) < 1e-12 && Math.abs(o.I - (0.2 + dt * (-0.2 + S(10 * 0.3 - 2 * 0.2 + 0)) / 2)) < 1e-12, 'osc: wilsonCowanStep is one Euler step of the Wilson–Cowan equations'); }
 };
 
-const guarded = (label, fn) => { try { fn(toolkit); } catch (e) { console.log(`    ${label} check threw: ${e.message}   [${ok(false)}]`); } };
+const guarded = (label, fn) => { try { fn(toolkit); } catch (e) { if (checkId) BROKEN.add(checkId); console.log(`    ${label} check threw: ${e.message}   [${ok(false)}]`); } };
 console.log('\n--- engine + plot helpers ---');
 guarded('core', CORE_CHECKS);
 console.log(`\n--- analytic checks (tied to each model's science) — from ${CHECK_FILES.join(', ') || 'no checks file'} ---`);
 const asserted = new Set();
-for (const id of usable) { if (!MODEL_CHECKS[id]) continue; console.log(`  ${id}`); const n0 = nAsserts; checkScript = CHECK_SRC[id]; guarded(id, MODEL_CHECKS[id]); checkScript = null; if (nAsserts > n0) asserted.add(id); }
-{ const missing = ORDER.filter(id => !asserted.has(id));
+for (const id of usable) { if (!MODEL_CHECKS[id]) continue; console.log(`  ${id}`); const n0 = nAsserts; checkScript = CHECK_SRC[id]; checkId = id; guarded(id, MODEL_CHECKS[id]); checkScript = null; checkId = null; if (nAsserts > n0) asserted.add(id); }
+const SOURCED = ORDER.filter(id => SIM.MODELS[id] && SIM.MODELS[id].source);
+for (const id of SOURCED) {
+  if (!asserted.has(id)) console.log(`  ${id}: declares a source but has no analytic check — a model that claims a paper must be checked against it (engine.checks.mjs; README.md, "Write its check")   [${ok(false)}]`);
+  else if ((TARGETS[id] || []).length && !RAN_OWN.has(id)) warn(`${id}: its check never calls t.sim('${id}', ...), so its targets may not measure this model's simulate()`);
+  if (asserted.has(id) && !(SIM.MODELS[id].presets || []).length) warn(`${id}: declares a source but no preset — add presets with the source's own values so a reader can load them`);
+  if (!asserted.has(id) || ((TARGETS[id] || []).length && !RAN_OWN.has(id))) continue;
+  if (!(TARGETS[id] || []).length) warn(`${id}: no number from the source is checked — add t.target(label, paperValue, measured, tolerance, 'Fig./Table/page') so the claim has evidence`);
+}
+{ const missing = ORDER.filter(id => !asserted.has(id) && !SOURCED.includes(id));
   if (missing.length) warn(`no analytic check for ${missing.length} model${missing.length > 1 ? 's' : ''}: ${missing.join(', ')} — write one in engine.checks.mjs (README.md, "Write its check")`); }
 
 if (CCNLIB) { console.log('\n=== ccnlib.js building blocks ===\n'); guarded('ccnlib', LIBRARY_CHECKS); }
@@ -447,5 +496,44 @@ if (ARGV.includes('--snapshot') || ARGV.includes('--against')) {
   }
   if (ARGV.includes('--snapshot')) { const file = optOf('--snapshot'); if (!file) console.log(`  --snapshot needs a file name   [${ok(false)}]`); else { fs.writeFileSync(file, JSON.stringify(snap, null, 1) + '\n'); console.log(`  wrote ${file}: ${Object.keys(snap.models).length} model(s), ${Object.values(snap.models).reduce((a, m) => a + Object.keys(m.simulate).length, 0)} simulate digests`); } }
 }
+
+function fidelityReport() {
+  const out = ['# Fidelity report', '', 'Written by `node validate.mjs --report`. It states what each model takes from its source, what was', 'assumed, and which numbers from the source the simulator reproduces. Regenerate it; do not edit it.', '', '`VERIFIED`: the gate passes and every number checked against the source is within tolerance.', '`NOT VERIFIED`: something fails. `INCONCLUSIVE`: nothing fails, and no number from the source was measured.', 'The lines under "Open" are not failures: a person decides whether they are acceptable.', ''];
+  const statusOf = id => { const m = SIM.MODELS[id], T = TARGETS[id] || [], L = CHECK_LINES[id] || [];
+    const failed = T.some(t => !t.pass) || L.some(l => !l[0]) || !asserted.has(id) || !usable.includes(id) || BROKEN.has(id);
+    const unmeasured = !T.length ? 'no number from the source is checked' : !RAN_OWN.has(id) ? "the check never runs this model's simulate(), so the targets may not measure it" : null;
+    const why = [], open = [];
+    const soft = (m.params || []).filter(s => typeof s.from === 'string' && !s.from.startsWith('paper'));
+    if (BROKEN.has(id)) why.push('the gate fails this model outside its targets (schema, simulate, drawing, a parameter extreme, a preset, or a check that threw): see the gate output');
+    else if (failed) why.push('a check or a target fails: see the rows marked FAIL');
+    else if (fails > 0) why.push(`the gate fails elsewhere (${fails} failure${fails > 1 ? 's' : ''}), and a status is only as good as the whole run: see the gate output`);
+    const zero = T.filter(t => t.paper === 0);
+    if (zero.length) open.push(`${zero.length} target${zero.length > 1 ? 's' : ''} compared with 0, where the gate cannot judge the tolerance (${zero.map(t => `${t.label}: ±${t.tol}`).join('; ')})`);
+    if (unmeasured) why.push(unmeasured);
+    if (soft.length) open.push(`${soft.length} parameter${soft.length > 1 ? 's' : ''} not taken from the source (${soft.map(s => s.name).join(', ')})`);
+    if ((m.source.deviations || []).length) open.push(`${m.source.deviations.length} stated deviation${m.source.deviations.length > 1 ? 's' : ''}`);
+    return { status: failed || fails > 0 ? 'NOT VERIFIED' : unmeasured ? 'INCONCLUSIVE' : 'VERIFIED', why, open }; };
+  const code = t => { const one = String(t).replace(/\s*[\r\n]+\s*/g, ' '); return one.includes('`') ? '`` ' + one + ' ``' : '`' + one + '`'; };
+  if (!SOURCED.length) out.push('No model declares a `source`, so there is nothing to report. Add `source` to a model built from a paper.', '');
+  const cell = v => String(v).replace(/\s*[\r\n]+\s*/g, ' ').replace(/\|/g, '\\|');
+  for (const id of SOURCED) { const m = SIM.MODELS[id], S = m.source, st = statusOf(id);
+    out.push(`## ${m.name} (\`${id}\`): ${st.status}`, '', `Source: ${cell(S.cite)}${S.doi ? ` (doi:${S.doi})` : ''}`, '');
+    if (st.why.length) out.push(...st.why.map(c => `- ${st.status}: ${c}`), '');
+    if (st.open.length) out.push('Open (needs a person):', '', ...st.open.map(c => `- ${c}`), '');
+    if ((S.equations || []).length) out.push('| Equation | Where in the source |', '|---|---|', ...S.equations.map(e => `| ${cell(code(e.text))} | ${cell(e.ref)} |`), '');
+    out.push('| Parameter | Default | Range | From |', '|---|---|---|---|', ...(m.params || []).map(s => `| ${cell(s.label)} (\`${s.name}\`) | ${s.type === 'enum' ? cell((s.options || [])[s.default]) : s.default}${s.unit ? ' ' + cell(s.unit) : ''} | ${s.type ? s.type : `${s.min} to ${s.max}`} | ${cell(s.from || '')} |`), '');
+    if ((TARGETS[id] || []).length) out.push('| Number from the source | Source | Simulator | Tolerance | Where | Result |', '|---|---|---|---|---|---|', ...TARGETS[id].map(t => `| ${cell(t.label)} | ${t.paper} | ${isNum(t.got) ? +t.got.toPrecision(4) : t.got} | ±${t.tol} | ${cell(t.ref)} | ${t.pass ? 'pass' : 'FAIL'} |`), '');
+    if ((CHECK_LINES[id] || []).length) out.push('Other checks:', '', ...CHECK_LINES[id].map(l => `- ${l[0] ? 'pass' : 'FAIL'}: ${l[1]}`), '');
+    if ((S.deviations || []).length) out.push('Deviations from the source:', '', ...S.deviations.map(d => `- ${d}`), '');
+    if ((m.presets || []).length) out.push('Presets: ' + m.presets.map(P => `${P.name}${P.note ? ` (${P.note})` : ''}`).join('; '), ''); }
+  return { text: out.join('\n'), statuses: SOURCED.map(id => { const st = statusOf(id); return [id, st.status + (st.open.length ? ` (${st.open.length} open)` : '')]; }) };
+}
+if (ARGV.includes('--report')) beforeFinish = () => {
+  const R = fidelityReport();
+  fs.writeFileSync(REPORT_FILE, R.text + '\n');
+  console.log(`\n--- fidelity report: ${REPORT_FILE} ---`);
+  R.statuses.forEach(([id, st]) => console.log(`  ${id}: ${st}`));
+  if (!R.statuses.length) console.log('  no model declares a source');
+};
 
 finish();

@@ -1,5 +1,18 @@
 # ccn-sim: maintainer handoff
 
+## Upgrading an installed copy
+
+From model-scope (before 2.0): `/plugin uninstall model-scope@joonoh-modeling`, then
+`/plugin marketplace update joonoh-modeling` and `/plugin install ccn-sim@joonoh-modeling`. The
+commands are now `/ccn-sim:from-paper` and `/ccn-sim:scaffold`. Apps you already generated keep
+working as they are; they hold their own copy of the template (see "An older app" in the skill
+before extending one).
+
+From 2.0 to 2.1: `/plugin marketplace update joonoh-modeling`. Nothing to change in existing apps.
+To get the new page (sweep, shared-axis Pin, presets, the fidelity report) in an app made earlier,
+copy `index.html`, `plot.js`, `validate.mjs` and `page.mjs` from the new template over the app's own;
+`engine.js` and `engine.checks.mjs` are yours and stay.
+
 A self-contained handoff so a new session (any agent or person) can pick up work on the plugin
 without re-deriving its state. Paste the **Resume prompt** into a fresh session, or just read this
 file. What changed in each release is in [CHANGELOG.md](CHANGELOG.md).

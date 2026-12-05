@@ -33,8 +33,14 @@
   function roundRect(ctx,x,y,w,h,r){ r=Math.min(r,h/2,w/2); ctx.beginPath(); ctx.moveTo(x+r,y);
     ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
 
-  function make(cv){
-    const {ctx,w,h}=setup(cv); let sx=v=>v, sy=v=>v, fr=null;
+  const NICE=[1,2,5,10], MAX_TICKS=60;
+  function niceTicks(lo,hi,n){ if(hi<lo) return niceTicks(hi,lo,n); const span=hi-lo; if(!(span>0)||!isFinite(span)) return [lo];
+    const raw=span/Math.max(1,n), mag=Math.pow(10,Math.floor(Math.log10(raw))), step=NICE.find(k=>k*mag>=raw*0.75)*mag, out=[];
+    if(!(step>0) || lo+step===lo) return [lo,hi];
+    for(let t=Math.ceil(lo/step-1e-9)*step; t<=hi+span*1e-9 && out.length<MAX_TICKS; t+=step) out.push(Math.abs(t)<step*1e-9?0:t);
+    return out; }
+  function make(cv, opts={}){
+    const {ctx,w,h}=setup(cv); let sx=v=>v, sy=v=>v, fr=null, nFrame=0, rec=null, held=null, nBars=0;
     const FS=Math.max(FONT_SCALE.min, Math.min(FONT_SCALE.max, (global.__plotFontScale||1)));
     const MONO=px=>`${(px*FS).toFixed(1)}px ${FONT.mono}`;
     const SANS=(px,wt)=>`${wt?wt+' ':''}${(px*FS).toFixed(1)}px ${FONT.sans}`;
@@ -49,16 +55,18 @@
     const g = { ctx, w, h, TH, FS,
       frame(o){ const M={l:Math.round(48*FS), r:Math.round((o.cbar?62:14)*FS), t:Math.round((o.title?26:12)*FS), b:Math.round((o.xlabel?44:26)*FS), ...(o.margin||{})};
         const px=M.l, py=M.t, pw=Math.max(2,w-M.l-M.r), ph=Math.max(2,h-M.t-M.b);
+        held=(opts.replay&&opts.replay[nFrame])||null; if(held&&!o.xticklabels) o={...o,x:held.x,y:held.y}; nFrame++; nBars=0;
         fr={px,py,pw,ph,x:o.x,y:o.y};
+        rec=opts.record?{px,py,pw,ph,x:o.x,y:o.y,xlabel:o.xlabel||'',ylabel:o.ylabel||'',categorical:!!o.xticklabels,bars:[],scale:[],own:false}:null; if(rec) opts.record.push(rec);
         sx=v=>px+(v-o.x[0])/((o.x[1]-o.x[0])||1)*pw; sy=v=>py+ph*(1-(v-o.y[0])/((o.y[1]-o.y[0])||1));
         ctx.strokeStyle=TH.grid; ctx.lineWidth=1; ctx.font=MONO(11); ctx.fillStyle=TH.dim;
         const nx=o.xticks||5, ny=o.yticks||4;
         if(o.xticklabels){ ctx.textAlign='center'; for(let i=0;i<o.xticklabels.length;i++){ const X=sx(i);
             ctx.beginPath(); ctx.moveTo(X,py); ctx.lineTo(X,py+ph); ctx.stroke(); ctx.fillText(o.xticklabels[i],X,py+ph+13*FS); } }
-        else for(let i=0;i<=nx;i++){ const t=o.x[0]+(o.x[1]-o.x[0])*i/nx, X=sx(t);
+        else for(const t of niceTicks(o.x[0],o.x[1],nx)){ const X=sx(t);
           ctx.beginPath(); ctx.moveTo(X,py); ctx.lineTo(X,py+ph); ctx.stroke();
-          ctx.textAlign='center'; if(!(i===nx && (px+pw) > w-26*FS)) ctx.fillText(fmtTick(t,o.x[1]-o.x[0]),X,py+ph+13*FS); }
-        for(let j=0;j<=ny;j++){ const t=o.y[0]+(o.y[1]-o.y[0])*j/ny, Y=sy(t);
+          ctx.textAlign='center'; if(!(X>px+pw-1 && (px+pw) > w-26*FS)) ctx.fillText(fmtTick(t,o.x[1]-o.x[0]),X,py+ph+13*FS); }
+        for(const t of niceTicks(o.y[0],o.y[1],ny)){ const Y=sy(t);
           ctx.beginPath(); ctx.moveTo(px,Y); ctx.lineTo(px+pw,Y); ctx.stroke();
           ctx.textAlign='right'; ctx.fillText(fmtTick(t,o.y[1]-o.y[0]),px-6*FS,Y+3.2*FS); }
         ctx.fillStyle=TH.dim;
@@ -91,11 +99,11 @@
       hline(y,o={}){ ctx.strokeStyle=o.color||TH.dim; ctx.lineWidth=o.width||1.2; if(o.dash!==null)ctx.setLineDash(o.dash||[4,3]);
         ctx.beginPath(); ctx.moveTo(fr.px,sy(y)); ctx.lineTo(fr.px+fr.pw,sy(y)); ctx.stroke(); ctx.setLineDash([]);
         if(o.label){ ctx.fillStyle=o.color||TH.dim; ctx.font=MONO(10); ctx.textAlign='left'; ctx.fillText(o.label,fr.px+4*FS,sy(y)-3.5*FS); } return g; },
-      bars(hist,o={}){ const dir=o.dir||'up', baseY=o.baseY!==undefined?o.baseY:0, col=o.color||TH.accent, mx=o.max||Math.max(1,...hist.counts);
+      bars(hist,o={}){ const dir=o.dir||'up', baseY=o.baseY!==undefined?o.baseY:0, col=o.color||TH.accent, mine=o.max||Math.max(1,...hist.counts), mx=(held&&held.bars&&held.bars[nBars])||mine; nBars++; if(rec){ rec.bars.push(mine); rec.scale.push(mx); }
         ctx.fillStyle=col; const yb=sy(baseY); for(let i=0;i<hist.counts.length;i++){ const x0=sx(hist.edges[i]), x1=sx(hist.edges[i]+hist.binW), hpx=(hist.counts[i]/mx)*(o.height||(dir==='up'?(yb-fr.py):(fr.py+fr.ph-yb)))*0.96;
         if(hpx<=0)continue; const wpx=Math.max(1,x1-x0-0.7); if(dir==='up') ctx.fillRect(x0+0.35,yb-hpx,wpx,hpx); else ctx.fillRect(x0+0.35,yb,wpx,hpx); } return g; },
       heat(nx,ny,val,cmap,opt={}){ return g.image(nx,ny,val,cmap,{smooth:opt.smooth}); },
-      image(nx,ny,val,cmap,o={}){ const off=document.createElement('canvas'); off.width=nx; off.height=ny; const oc=off.getContext('2d'), im=oc.createImageData(nx,ny);
+      image(nx,ny,val,cmap,o={}){ if(rec) rec.own=true; const off=document.createElement('canvas'); off.width=nx; off.height=ny; const oc=off.getContext('2d'), im=oc.createImageData(nx,ny);
         for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){ const c=cmap(val(i,j)), q=((ny-1-j)*nx+i)*4; im.data[q]=c[0];im.data[q+1]=c[1];im.data[q+2]=c[2];im.data[q+3]=255; }
         oc.putImageData(im,0,0); ctx.imageSmoothingEnabled=o.smooth!==false; ctx.drawImage(off, o.x!=null?o.x:fr.px, o.y!=null?o.y:fr.py, o.w!=null?o.w:fr.pw, o.h!=null?o.h:fr.ph); ctx.imageSmoothingEnabled=true; return g; },
       graph(nodes, edges, o={}){ const nr=o.r||16*FS, P=nd=>[nd.x*w, nd.y*h], okN=nd=>nd&&isFinite(nd.x)&&isFinite(nd.y); nodes=nodes||[];
@@ -109,7 +117,7 @@
         for(const nd of nodes){ if(!okN(nd)) continue; const [x,y]=P(nd); ctx.fillStyle=nd.fill||TH.surface; ctx.strokeStyle=nd.color||TH.accent; ctx.lineWidth=2.2; ctx.beginPath(); ctx.arc(x,y,nr,0,7); ctx.fill(); ctx.stroke();
           ctx.fillStyle=TH.ink; ctx.font=SANS(12,'600'); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(nd.label||'', x, y); ctx.textBaseline='alphabetic'; }
         return g; },
-      raster(rows,o={}){ const col=o.color||TH.ink, n=rows.length, lane=fr.ph/Math.max(1,n);
+      raster(rows,o={}){ if(rec) rec.own=true; const col=o.color||TH.ink, n=rows.length, lane=fr.ph/Math.max(1,n);
         ctx.strokeStyle=col; ctx.lineWidth=o.width||1; for(let r=0;r<n;r++){ const y0=fr.py+r*lane+lane*0.15, y1=fr.py+(r+1)*lane-lane*0.15; for(const x of rows[r]){ const X=sx(x); ctx.beginPath(); ctx.moveTo(X,y0); ctx.lineTo(X,y1); ctx.stroke(); } } return g; },
       text(x,y,str,o={}){ ctx.fillStyle=o.color||TH.dim; ctx.font=o.font||MONO(o.size||10); ctx.textAlign=o.align||'left'; ctx.fillText(str,sx(x),sy(y)); return g; },
       legend(items,o={}){ ctx.font=MONO(10); const sw=8*FS, pad=6*FS;
@@ -180,5 +188,5 @@
   const R = Object.fromEntries(Object.entries(RAMP_STOPS).map(([k,[a,b]])=>[k, ramp(a,b)]));
   const RAMPS = { blue:R.blue, green:R.green, red:R.red, night:R.night,
     signed(t){ t=Math.max(-1,Math.min(1,t)); return t>=0 ? R.signedPos(t) : R.signedNeg(-t); } };
-  global.Plot = { make, setup, TH, FONT_SCALE, applyTheme, histify, nearestY, ramp, RAMPS };
+  global.Plot = { make, setup, TH, FONT_SCALE, applyTheme, histify, nearestY, niceTicks, ramp, RAMPS };
 })(typeof window!=='undefined'?window:globalThis);

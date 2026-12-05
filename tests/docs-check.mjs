@@ -93,9 +93,9 @@ for (const f of VENDORED) {
     ok(s.slice(Math.max(0, m.index - 22), m.index) === '${CLAUDE_PLUGIN_ROOT}/', `${f}:${lineOf(s, m.index)} has a plugin-root-relative skills/ccn-sim/ path without \${CLAUDE_PLUGIN_ROOT}`);
 }
 
-{ const sc = read('commands/scaffold.md'), tr = read('skills/ccn-sim/assets/template/README.md');
+{ const tr = read('skills/ccn-sim/assets/template/README.md');
   for (const q of ['Ships with twenty-one examples', '## Files', '`examples.js` + `examples.checks.mjs`'])
-    ok(sc.includes(q) && tr.includes(q), `commands/scaffold.md quotes "${q}" from the template README, but one of the two no longer has it`); }
+    ok(tr.includes(q), `scripts/scaffold.mjs --bare rewrites the template README at "${q}", which the README no longer has`); }
 
 for (const f of ['skills/ccn-sim/SKILL.md', 'skills/paper-to-sim/SKILL.md']) {
   const fm = read(f).split(/^---$/m)[1] || '';

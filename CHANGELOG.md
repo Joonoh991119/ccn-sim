@@ -3,6 +3,112 @@
 The plugin version lives in `.claude-plugin/plugin.json` only. Releases before 1.22.0 are described
 in the git history.
 
+## 2.1.0
+
+Minor release from an adversarial review of the whole system (the GUI in a real browser, and the
+plugin as a workflow). Shipped `simulate()` results are unchanged; the draw baseline was re-recorded
+for the tick change below.
+
+### A model from a paper now carries evidence
+
+The review's main finding: nothing checked a built model against its paper. A leaky integrate-and-
+fire model with the wrong constants and the blurb "reproduces Fig. 2" passed the gate.
+
+- A model can declare `source` (citation, equations with page references, deviations), `from` on
+  every parameter (`paper:`, `assumed:`, `inferred:`) and `presets`. The page shows them under
+  "Source and provenance" and tags each parameter.
+- The gate fails a sourced model that has no check, and warns when its check compares no number
+  from the source. `t.target(label, paperValue, measured, tolerance, where)` does that comparison.
+- `node validate.mjs --report` writes `FIDELITY.md`: equations and references, the parameter table
+  with provenance, paper value beside simulator value, deviations, and a status per model
+  (`VERIFIED`, `NOT VERIFIED`, `INCONCLUSIVE`). A model the gate fails anywhere (schema, drawing, a
+  parameter extreme) is `NOT VERIFIED` even if its targets pass; one with no number checked is
+  `INCONCLUSIVE`. Assumed values and deviations are listed as open items for a person. Warnings are
+  repeated at the end of the gate output.
+- The skills end a review after one pass and one focused follow-up on its fixes, and do not run the
+  deterministic gate again without a change. A stage that did not run is reported as not run. The
+  final report is a table of checks with evidence and a list of open items for a person.
+- A target must say where in the source its number is, and a tolerance as large as the value fails.
+  A source needs at least one equation. The gate warns when a check never runs its own model.
+- What the gate cannot catch: a target whose measured value is typed in by hand, or a page reference
+  that is wrong. That is what the reviewer with the paper's pages is for.
+- The attractor example is the worked case: constants and equations from the Appendix of Wong & Wang
+  (2006), and targets read off Fig. 4B.
+- `paper-to-sim` was rewritten around this: the interview asks about values the paper leaves out,
+  no file is written before the user approves the spec (including every assumed value), the build
+  ends with the fidelity report and one status word, and the reviewer is given the paper's pages
+  instead of the builder's transcription. A check is never loosened to pass; after two failed fixes
+  the equation is re-read from the page.
+
+### The page
+
+- Moving a slider keeps the playhead where it is. It used to restart playback from frame 0, so the
+  result on screen vanished at every adjustment (up to 167 s to see a 2,000-trial histogram again).
+- **Pin** now draws the pinned and the live result on the same axes. Each pane used to autoscale,
+  which hid the difference being compared.
+- **sweep** on any numeric parameter shows every view at four values, side by side on shared axes.
+  Pinned and swept panes follow the playhead and carry a label, also in the saved PNG.
+- Presets, a modified mark and a reset on each field, a value readout on hover, **PNG** per view,
+  **Save data** (JSON with parameters, seed, source and data), keyboard transport (Space, arrows,
+  Home, End), and **New sample** (the old Re-simulate replayed the same seed).
+- Axis ticks fall on round numbers (0, 0.2, 0.4 instead of 0.667, 1.334).
+- The long note is folded under "Equations and what to look for", so the sliders are on screen.
+- Copy link includes a paused playhead and the text size; `#model-unknownlens` opens the model; a
+  number typed out of range is corrected on Enter.
+
+### Plugin
+
+- `scripts/scaffold.mjs` copies the template, handles `--bare`, and refuses a folder that is not
+  empty (`.git` alone does not count). With `--force` it first copies every file it will replace
+  into a `.scaffold-backup-*` folder. The skills, the agent and `/ccn-sim:scaffold` call it; the copy used to be prose that an
+  agent could run over an existing `engine.js`.
+- Skill and agent descriptions lead with cognitive and computational neuroscience.
+- "An older app" in the skill covers apps made by model-scope (`MSLIB`).
+- `LICENSE` added (the reproduced paper figures are excluded from it), a GitHub Actions workflow
+  runs `node tests/run.mjs`, a stale tracked `.pyc` is gone.
+- A fifth eval case, `from-notes-ground-truth`, builds from methods text with known firing rates and
+  grades the fidelity report. The evals are still authored, not run.
+
+### Fixed after two independent reviews of this release
+
+- The report said `VERIFIED` while the gate failed: a check that threw after a passing target, a
+  failure elsewhere in the gate, or a run that stopped early and left the old `FIDELITY.md`. A
+  status is now `NOT VERIFIED` whenever the run fails, and a run that stops early rewrites the
+  report to say nothing is verified.
+- `--report engine.js` overwrote `engine.js`. `--report` now takes only a `.md` file, `--snapshot`
+  and `--against` only `.json`, and an unknown option stops the gate.
+- A target compared with 0 accepted any tolerance: it is now warned about and listed as an open
+  item. A tolerance above half of the paper's value fails. `from: 'assumed'` needs its reason.
+- Presets are simulated and drawn by the gate, must set a parameter, and must be whole numbers for
+  whole-number parameters. A sourced model with no preset is warned about.
+- The attractor check now also proves that `simulate()` is the step function whose fixed point is
+  compared with Fig. 4B, so changing the model's wiring fails the gate.
+- `Plot.niceTicks` did not end on an axis one rounding step wide, which exhausted memory in the
+  gate and would freeze the page. The loop is bounded.
+- Sweep and Pin drew every pane's tallest histogram bar at full height, so panes with different
+  counts looked the same. Histograms now share one bar scale; rasters, heatmaps and images keep
+  each pane's own axes instead of a shared axis they do not follow.
+- Sweep values are on the slider's own grid, and a lens switch reuses the sweep's runs.
+- A simulate error no longer sends the playhead to the end when the model runs again.
+- `?model=a&p.x=1#b` applied `p.x` to model `a` while opening `b`.
+- The scaffold script stops on an unknown option and checks the folder before it copies anything.
+- The `playhead-kept` browser test started at the end of the run, where it could not fail.
+
+### Known and not done
+
+- A control that has no effect in the current lens is not marked.
+- An axis that holds integers can still get half ticks (0, 0.5, 1); the toolbox cannot tell.
+- A view's own annotations, placed in data coordinates, can land on the data once axes are shared.
+- On a phone the plots and the sliders cannot be seen together.
+- Diagram views (`g.flow`, `g.graph`) clip text at the largest text size and at 390 px.
+- Installing the plugin still downloads `docs/` and `tests/`.
+- The gate cannot tell a measured value from a typed one in `t.target`, or whether a page reference
+  is right. The reviewer, who gets the paper's pages, checks both.
+- A sweep runs four simulations at once on the main thread, so a heavy model blocks the page while
+  it sweeps.
+- While a reference is shown, each view is drawn twice per frame to find the shared axes.
+- A view that draws a different number of plots at different parameter values keeps its own axes.
+
 ## 2.0.1
 
 - README: the third paper-vs-GUI GIF is now a parameter sweep. Bays, Catalao & Husain (2009) Fig. 2a
