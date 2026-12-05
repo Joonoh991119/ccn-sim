@@ -23,7 +23,13 @@ const GALLERY = [
   ['compare', '?model=compare&still=1'],
   ['sir-spread', '?model=sir&lens=spread&still=1'],
   ['attractor-landscape', '?model=attractor&lens=landscape&still=1'],
+  ['bayes-sweep', '?model=bayes&still=1', async p => { await p.locator('#w_sigma_m .fbtn.sweep').click(); await settle(p); }],
+  ['ddm-pin', '?model=ddm&lens=sim&still=1', async p => { await p.locator('#pinBtn').click(); await setField(p, 'A', 2); }],
+  ['attractor-source', '?model=attractor&lens=structure&still=1', async p => { await p.locator('#sourceBox > summary').click(); await p.locator('#sourceBox').evaluate(el => el.scrollIntoView()); await settle(p); }],
 ];
+const SETTLE_MS = 900;
+const settle = async p => { await p.waitForFunction(() => !document.querySelector('#views .pane.stale')); await p.waitForTimeout(SETTLE_MS); };
+const setField = async (p, name, value) => { await p.locator('#f_' + name).fill(String(value)); await p.locator('#f_' + name).press('Enter'); await settle(p); };
 const PAIR = { view: { width: 1180, height: 640 }, scale: 2, text: 1.35, frameMs: 160, stepMs: 1300, holdMs: 1800, kappa1: 30, powerLaw: 0.74 };
 const PAIRS = [
   { name: 'ddm', q: '?model=ddm&lens=sim', paper: 'ratcliff2008-fig1.png', paperLabel: 'Ratcliff & McKoon (2008), Fig. 1', guiLabel: 'drift-diffusion · Simulation lens', frames: 18 },
@@ -39,7 +45,7 @@ const open = async q => { await page.goto('about:blank'); await page.goto(url(q)
 
 if (!ONLY || ONLY === 'png') {
   fs.mkdirSync(path.join(DOCS, 'shots'), { recursive: true });
-  for (const [name, q] of GALLERY) { await open(q); await page.screenshot({ path: path.join(DOCS, 'shots', name + '.png') }); console.log(`docs/shots/${name}.png  <-  index.html${q}`); }
+  for (const [name, q, act] of GALLERY) { await open(q); if (act) await act(page); await page.screenshot({ path: path.join(DOCS, 'shots', name + '.png') }); console.log(`docs/shots/${name}.png  <-  index.html${q}${act ? ', then the page is used' : ''}`); }
 }
 
 if (!ONLY || ONLY === 'gif') {

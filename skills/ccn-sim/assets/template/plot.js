@@ -33,7 +33,7 @@
   function roundRect(ctx,x,y,w,h,r){ r=Math.min(r,h/2,w/2); ctx.beginPath(); ctx.moveTo(x+r,y);
     ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
 
-  const NICE=[1,2,5,10], MAX_TICKS=60;
+  const NICE=[1,2,5,10], MAX_TICKS=60, TITLE_GAP=6;
   function niceTicks(lo,hi,n){ if(hi<lo) return niceTicks(hi,lo,n); const span=hi-lo; if(!(span>0)||!isFinite(span)) return [lo];
     const raw=span/Math.max(1,n), mag=Math.pow(10,Math.floor(Math.log10(raw))), step=NICE.find(k=>k*mag>=raw*0.75)*mag, out=[];
     if(!(step>0) || lo+step===lo) return [lo,hi];
@@ -56,7 +56,7 @@
       frame(o){ const M={l:Math.round(48*FS), r:Math.round((o.cbar?62:14)*FS), t:Math.round((o.title?26:12)*FS), b:Math.round((o.xlabel?44:26)*FS), ...(o.margin||{})};
         const px=M.l, py=M.t, pw=Math.max(2,w-M.l-M.r), ph=Math.max(2,h-M.t-M.b);
         held=(opts.replay&&opts.replay[nFrame])||null; if(held&&!o.xticklabels) o={...o,x:held.x,y:held.y}; nFrame++; nBars=0;
-        fr={px,py,pw,ph,x:o.x,y:o.y};
+        fr={px,py,pw,ph,x:o.x,y:o.y,titleEnd:0};
         rec=opts.record?{px,py,pw,ph,x:o.x,y:o.y,xlabel:o.xlabel||'',ylabel:o.ylabel||'',categorical:!!o.xticklabels,bars:[],scale:[],own:false}:null; if(rec) opts.record.push(rec);
         sx=v=>px+(v-o.x[0])/((o.x[1]-o.x[0])||1)*pw; sy=v=>py+ph*(1-(v-o.y[0])/((o.y[1]-o.y[0])||1));
         ctx.strokeStyle=TH.grid; ctx.lineWidth=1; ctx.font=MONO(11); ctx.fillStyle=TH.dim;
@@ -72,7 +72,7 @@
         ctx.fillStyle=TH.dim;
         if(o.xlabel){ ctx.textAlign='center'; ctx.fillText(o.xlabel, px+pw/2, py+ph+31*FS); }
         if(o.ylabel){ ctx.save(); ctx.translate(px-37*FS,py+ph/2); ctx.rotate(-Math.PI/2); ctx.textAlign='center'; ctx.fillText(o.ylabel,0,0); ctx.restore(); }
-        if(o.title){ ctx.textAlign='left'; ctx.font=SANS(11,'600'); ctx.fillText(fit(String(o.title),w-px-6*FS),px,py-10*FS); }
+        if(o.title){ ctx.textAlign='left'; ctx.font=SANS(11,'600'); const shown=fit(String(o.title),w-px-6*FS); ctx.fillText(shown,px,py-10*FS); fr.titleEnd=px+ctx.measureText(shown).width; }
         return g; },
       X:v=>sx(v), Y:v=>sy(v), frameRect:()=>fr,
       clip(){ ctx.save(); ctx.beginPath(); ctx.rect(fr.px,fr.py,fr.pw,fr.ph); ctx.clip(); return g; },
@@ -95,7 +95,8 @@
         if(o.label){ ctx.font=MONO(9.5); ctx.textAlign='center'; ctx.fillText(o.label,(X0+X1)/2,Math.min(Y0,Y1)-5*FS); } return g; },
       vline(x,o={}){ ctx.strokeStyle=o.color||TH.dim; ctx.lineWidth=o.width||1.2; if(o.dash!==null)ctx.setLineDash(o.dash||[4,3]);
         ctx.beginPath(); ctx.moveTo(sx(x),fr.py); ctx.lineTo(sx(x),fr.py+fr.ph); ctx.stroke(); ctx.setLineDash([]);
-        if(o.label){ ctx.fillStyle=o.color||TH.dim; ctx.font=MONO(10); ctx.textAlign='center'; ctx.fillText(o.label,sx(x),fr.py-3*FS); } return g; },
+        if(o.label){ ctx.fillStyle=o.color||TH.dim; ctx.font=MONO(10); ctx.textAlign='center';
+          const X=sx(x), underTitle=X-ctx.measureText(o.label).width/2 < fr.titleEnd+TITLE_GAP*FS; ctx.fillText(o.label,X,underTitle ? fr.py+11*FS : fr.py-3*FS); } return g; },
       hline(y,o={}){ ctx.strokeStyle=o.color||TH.dim; ctx.lineWidth=o.width||1.2; if(o.dash!==null)ctx.setLineDash(o.dash||[4,3]);
         ctx.beginPath(); ctx.moveTo(fr.px,sy(y)); ctx.lineTo(fr.px+fr.pw,sy(y)); ctx.stroke(); ctx.setLineDash([]);
         if(o.label){ ctx.fillStyle=o.color||TH.dim; ctx.font=MONO(10); ctx.textAlign='left'; ctx.fillText(o.label,fr.px+4*FS,sy(y)-3.5*FS); } return g; },

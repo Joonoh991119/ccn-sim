@@ -3,6 +3,25 @@
 The plugin version lives in `.claude-plugin/plugin.json` only. Releases before 1.22.0 are described
 in the git history.
 
+## 2.1.2
+
+Patch release: the README and the guide show the 2.1 page, one drawing fix, and the evals were run.
+Shipped `simulate()` results are unchanged; the draw baseline was re-recorded for the label change.
+
+- **A vertical line's label no longer lands on the plot title.** `g.vline(x, {label})` writes its
+  label above the frame, where a title already is. When the two would overlap, the label is now
+  drawn just inside the top of the frame. The examples had the overlap at their defaults
+  (attractor "decided, pool 1", Kuramoto "K_c", SIR "threshold R₀=1", the Bayesian observer's μ₀,
+  and others): 26 of the 172 recorded draw streams changed. `docs/shots/compare.png` is the one
+  gallery image that changed and was retaken.
+- **README and guide.** Three screenshots of what 2.1 added: a sweep, a pinned run, and the Source
+  and provenance box. `tests/shots.mjs` takes them by using the page before the capture. The
+  README and the guide say how to update an installed copy, and why `/plugin install` answers
+  "Marketplace not found" before the marketplace has been added.
+- **The evals were run for the first time.** `claude plugin eval` against the installed 2.1.1, one
+  run per case and no baseline arm: 5 of 5 cases passed (16 graders) in 341 s for $3.38. One run
+  per case is a single sample, not a pass rate. `tests/README.md` has the command.
+
 ## 2.1.1
 
 Patch release: four items from the open list of 2.1.0. Shipped `simulate()` results and drawings

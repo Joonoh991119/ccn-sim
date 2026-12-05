@@ -18,7 +18,8 @@ must depend only on its arguments.
 - `g.line(pts,{color,width,dash})` — polyline of `[x,y]`.
 - `g.band(pts,{color,base})` — filled area between the curve and `base` (default y-min).
 - `g.points(pts,{color,r})`, `g.marker(x,y,{color,stroke,r,label})`.
-- `g.vline(x,{color,dash,label})`, `g.hline(y,{color,dash,label})`.
+- `g.vline(x,{color,dash,label})`, `g.hline(y,{color,dash,label})`. A `vline` label sits above the
+  frame; where the frame's `title` already is, it is drawn just inside the top of the frame instead.
 - `g.arrow(x0,y0,x1,y1,{color,width,head,label})` — arrow in data coords with a head + centred label;
   the building block for a **step-level view** (state, +contribution, +contribution, new state).
 - `g.bars(hist,{dir:'up'|'down', baseY, color, max, height})` — `hist` from `Plot.histify`.
