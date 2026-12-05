@@ -31,7 +31,8 @@ a model by tuning it. An integer parameter becomes a condition selector, and a b
 ```
 
 Or just ask: *"build me a GUI to explore a LIF neuron as I vary input current and noise."*
-Start by hand with `/ccn-sim:scaffold ./my-sim`. → [Install & use](docs/GUIDE.md#install)
+Start by hand with `/ccn-sim:scaffold ./my-sim`. Already installed? `/plugin marketplace update joonoh-modeling`,
+then `/plugin update ccn-sim@joonoh-modeling`. → [Install & use](docs/GUIDE.md#install) · [what changed](CHANGELOG.md)
 
 ## How it works
 
@@ -43,6 +44,14 @@ Start by hand with `/ccn-sim:scaffold ./my-sim`. → [Install & use](docs/GUIDE.
 - **Compare on the same axes.** `sweep` shows every view at four values of a parameter; `Pin` keeps a reference beside the live result; presets load the paper's values. → [using the page](skills/ccn-sim/assets/template/README.md#using-the-page)
 - **Lenses.** Each model class is shown as structure, then activity, then statistics. → [levels.md](skills/ccn-sim/references/levels.md)
 - **Zero build.** The app opens from `file://`, with a seeded RNG, linkable state and a one-page bundle. → [GUI tour](docs/GUIDE.md#a-tour-of-the-gui)
+
+<table>
+<tr>
+<td width="33%"><img src="docs/shots/bayes-sweep.png" alt="Bayesian observer swept over four values of sensory noise: the estimate curve flattens toward the prior from left to right"><br/><b>sweep.</b> One parameter at four values, every view on the same axes.</td>
+<td width="33%"><img src="docs/shots/ddm-pin.png" alt="drift-diffusion model with a pinned run beside the live one: RT histograms for drift 2 and drift 1 on the same axes"><br/><b>Pin.</b> A kept run beside the live one, with a line naming what changed.</td>
+<td width="33%"><img src="docs/shots/attractor-source.png" alt="attractor network with the Source and provenance box open: citation, equations with page references, presets and a tag on each parameter"><br/><b>Source and provenance.</b> The citation, the equations with their pages, presets, and where each parameter comes from.</td>
+</tr>
+</table>
 
 ## 21 worked examples
 
@@ -65,7 +74,7 @@ leaky competing accumulator · normalization · STDP · sparse coding · success
 
 ## Docs
 
-[Full guide](docs/GUIDE.md) · [backlog](docs/BACKLOG.md) · [plotting API](skills/ccn-sim/references/plotting.md) ·
+[Full guide](docs/GUIDE.md) · [changelog](CHANGELOG.md) · [backlog](docs/BACKLOG.md) · [plotting API](skills/ccn-sim/references/plotting.md) ·
 [GUI QC](skills/ccn-sim/references/gui-qc.md) · [template](skills/ccn-sim/assets/template/README.md) ·
 [repo layout](docs/GUIDE.md#repository-layout) · [developer tests](tests/README.md)
 

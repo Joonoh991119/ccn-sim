@@ -16,7 +16,7 @@ node tests/run.mjs --browser    # ... plus the headless-Chrome smoke test
 | `bare-app.mjs` | The template works without its examples: with none it fails clearly (gate) and shows an empty state (page); the minimal model and check in the template README are real code; deleting one example leaves the gate green; a model of yours with an example's id hides that example and its check with a warning; `env.params` reaches `simulate()` in the gate as on the page; a throw for one seed only, and two `#model-lens` links that collide, fail the gate; `bundle()` inlines an unquoted `<script src=…>` and `bundleProblems()` reports a relative CSS `url()`. | Node (+ Playwright with `--pw`) |
 | `docs-check.mjs` | The docs say what the code is: model and family counts equal the registry and the modelbook INDEX; every CCNLIB block and function named exists; every path named in the skill, command and agent files exists; vendored files use `${CLAUDE_PLUGIN_ROOT}` and the literal `ccn-sim:` only in the two command names; description lengths; one plugin version field. | Node |
 | `smoke.mjs` | The page works in a real browser from `file://`: every model and lens paints, no console or page error, no network request, plus accessibility (axe), phone width, and toolbox behaviour. | Playwright |
-| `shots.mjs` | Regenerates the gallery (`docs/shots/*.png`, `docs/ddm-trial.gif`) and the README's paper-vs-GUI GIFs `docs/pair-*.gif` (via `pairs.py`; `--only pairs`) from the current template, and with `--all <dir>` a contact sheet of every screen. Run it in the same commit as a change that alters how a screen looks. | Playwright, ffmpeg for the GIF, python3 + Pillow for the paper-vs-GUI GIFs |
+| `shots.mjs` | Regenerates the gallery (`docs/shots/*.png`, `docs/ddm-trial.gif`) and the README's paper-vs-GUI GIFs `docs/pair-*.gif` (via `pairs.py`; `--only pairs`) from the current template, and with `--all <dir>` a contact sheet of every screen. Three shots use the page before the capture (sweep, Pin, the source box). Run it in the same commit as a change that alters how a screen looks; a rerun can differ from a committed PNG by a few anti-aliased pixels, so commit only the files whose screen changed. | Playwright, ffmpeg for the GIF, python3 + Pillow for the paper-vs-GUI GIFs |
 | `pairs.py` | Builds one `docs/pair-<name>.gif`: a paper figure from `docs/papers/` beside the frames `shots.mjs` captured, in the template's palette. Called by `shots.mjs`. | python3 + Pillow; a system font (`--font` overrides) |
 | `run.mjs` | Runs the above in order and reports. | Node |
 | `lib/harness.mjs` | Loads a template exactly as `index.html` does and digests what it computes and draws. | |
@@ -58,6 +58,21 @@ that no longer parses, a bundler that stops escaping a closing script tag, ...) 
 `--pw <dir>`) the browser smoke. Thresholds live at the top of the file. Raise them when the gate
 gets stronger; do not lower them to make a run pass. A mutation whose find-string no longer matches
 the source fails the run, so the table cannot rot silently.
+
+## The evals
+
+`evals/` holds five cases for `claude plugin eval`: two builds graded by the files they leave
+(`build-lif-explorer`, `from-notes-ground-truth`), two trigger cases and one near miss that must
+not load a skill. They run real Claude sessions, so they cost money and are not part of
+`tests/run.mjs`. Against an installed copy:
+
+```bash
+claude plugin eval ccn-sim@joonoh-modeling --runs 1 --ablation none -j 2 \
+  --allow-tools Bash Write Edit --no-publish --max-cost-usd 12 --report eval-report.html
+```
+
+On 2.1.1 this took 341 s and $3.38, and all five cases passed. Leave out `--runs 1` for the
+default three runs per case, and `--ablation none` to add a run without the plugin for comparison.
 
 ## The browser smoke
 

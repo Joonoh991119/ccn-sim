@@ -134,6 +134,13 @@ the same axes; when one run takes long the panes fill one at a time, and a pane 
 Both work for every model with no extra code. Curves and histograms share axes and
 bar scale; rasters, heatmaps, images and category bars keep each pane's own axes.
 
+<table>
+<tr>
+<td width="50%"><img src="shots/bayes-sweep.png" alt="Bayesian observer swept over four values of sensory noise"><br/><b>sweep.</b> Sensory noise at 0.1, 0.9, 1.7 and 2.5: the posterior widens and the estimate curve flattens toward the prior, on shared axes (Bayesian observer).</td>
+<td width="50%"><img src="shots/ddm-pin.png" alt="drift-diffusion model with a pinned run beside the live one"><br/><b>Pin.</b> Drift 1 was pinned, then drift was set to 2: both RT histograms on one axis and one bar scale, and the line above names the change (drift-diffusion, Simulation lens).</td>
+</tr>
+</table>
+
 Moving a slider keeps the playhead where it is, so the end state stays in view while you tune.
 Hover a plot to read values; **PNG** on a view and **Save data** on the rail get results out of the
 browser; presets, a per-field reset and keyboard transport are listed in the template's
@@ -148,6 +155,12 @@ paper reports with the simulator. `node validate.mjs --report` writes `FIDELITY.
 per model (`VERIFIED`, `NOT VERIFIED`, `INCONCLUSIVE`). The attractor example is the worked case:
 its constants and equations are from the Appendix of Wong & Wang (2006), and its check reads the
 attractor's position off Fig. 4B.
+
+<img src="shots/attractor-source.png" alt="attractor network with the Source and provenance box open" width="70%">
+
+The rail of the attractor example: the citation and its doi, each equation with where it is in the
+paper, the stated deviations, three presets, and a tag on each parameter (`paper`, or a dashed
+`assumed`).
 
 ---
 
@@ -303,6 +316,16 @@ git clone https://github.com/Joonoh991119/ccn-sim
 /plugin install ccn-sim@joonoh-modeling
 ```
 
+To update an installed copy, refresh the marketplace and then the plugin, and restart Claude Code:
+
+```
+/plugin marketplace update joonoh-modeling
+/plugin update ccn-sim@joonoh-modeling
+```
+
+`/plugin install` answers "Marketplace not found" until the marketplace has been added once with
+`/plugin marketplace add`. The same commands exist in a shell as `claude plugin …`.
+
 ## Use
 
 **Hand it a paper (the autonomous flow).** Give it *only* the reference material — it interviews
@@ -423,7 +446,7 @@ ccn-sim/
 ├── .claude-plugin/              plugin.json (holds the version) + marketplace.json (the repo root is both)
 ├── CHANGELOG.md, MIGRATION.md   release notes; a handoff for whoever maintains the plugin next
 ├── docs/                        this guide, BACKLOG.md; README figures (pair-*.gif from tests/pairs.py and papers/, flow.drawio.png editable in draw.io), shots/
-├── evals/                       eval cases for `claude plugin eval` (authored, not yet run)
+├── evals/                       five eval cases for `claude plugin eval` (how to run them: tests/README.md)
 ├── scripts/scaffold.mjs         copies the template into a folder (refuses one that is not empty; --bare)
 ├── tests/                       developer checks (never shipped in a generated app)
 ├── agents/
