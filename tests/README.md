@@ -21,6 +21,7 @@ node tests/run.mjs --browser    # ... plus the headless-Chrome smoke test
 | `run.mjs` | Runs the above in order and reports. | Node |
 | `lib/harness.mjs` | Loads a template exactly as `index.html` does and digests what it computes and draws. | |
 | `fixtures/heavy.js` | A model that fills in through `SIM.runChunks`, so the async path has a test; `?p.fail=1` makes a later chunk throw. | |
+| `fixtures/slow.js` | A model whose `simulate()` takes a set number of milliseconds and counts its runs, so a sweep of a heavy model has a test; its `enum` has labels made of digits. | |
 | `fixtures/broken.js` | A model whose `simulate()` throws or returns nothing on demand, so the error display has a test. | |
 | `baseline/v1.21.1.json` | The reference digests. | |
 
@@ -89,8 +90,14 @@ What it checks, on every model and lens (60 screens for the shipped template):
 - reduced motion: nothing auto-plays, and playback stops when the setting changes mid-session;
 - `runChunks` (fixture): a keyboard lens switch mid-compute lets it finish; a slider move supersedes it;
 - a `simulate()` that throws (fixture) is reported in the view area and recovers;
+- **sweep** of a slow model (fixture): the panes wait, tagged "not updated yet", and are filled one
+  per task; the task that turns sweep on makes no second run when that would pass 50 ms; a second
+  slider move starts no run until the new values are simulated; a slider move redraws on the
+  canvases already there; an `enum` link by index and by label when the labels are digits;
 - **Pin**: on every screen the canvas count doubles (one reference per view), all painted, and unpin
-  restores it; after a parameter change the reference is unchanged and the line names the change;
+  restores it; after a parameter change the reference is unchanged, pixel for pixel, and the line
+  names the change (the reference is first redrawn until two readings agree, because Chrome draws a
+  canvas differently once it has been read back, and the page now keeps its canvases);
   resize and text size redraw the references; at 400 x 800 the reference stacks under the live view
   without horizontal overflow (`--phone`);
 - with `--bundle`: the page `bundle.mjs` writes, wrapped the way a host wraps a fragment and locked

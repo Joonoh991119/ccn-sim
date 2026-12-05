@@ -226,7 +226,9 @@ if (byId.ddm) { tag = 'query-params'; await p.goto(pageUrl(T, '?model=ddm&p.z=2&
   check('pin-every-screen', bad.length === 0 && n === screens, `${n} screens pinned: canvases double (one reference per view), all painted; unpin restores the count; ${bad.length} wrong${bad.length ? ' — ' + bad.slice(0, 3).join(' | ') : ''}`);
   tag = 'pin-compare'; const m0 = order.find(m => m.id === 'ddm') || order[0], np = m0.nums[0];
   await pp.goto(pageUrl(T, `?model=${m0.id}&still=1`)); await pp.waitForTimeout(160); await pp.locator('#pinBtn').click(); await pp.waitForTimeout(100);
-  const r0 = await sig('#views .pane.ref canvas'), l0 = await sig('#views .pane:not(.ref) canvas'), same = await pp.locator('#pinLine').textContent();
+  let r0 = await sig('#views .pane.ref canvas'), settled = false;
+  for (let k = 0; k < 6 && !settled; k++) { await pp.evaluate(() => dispatchEvent(new Event('resize'))); await pp.waitForTimeout(220); const again = await sig('#views .pane.ref canvas'); settled = JSON.stringify(again) === JSON.stringify(r0); r0 = again; }
+  const l0 = await sig('#views .pane:not(.ref) canvas'), same = await pp.locator('#pinLine').textContent();
   let changed = 'no numeric parameter';
   if (np) { const v = np.def === np.max ? np.min : np.max; await pp.locator('#f_' + np.name).fill(String(v)); await pp.locator('#f_' + np.name).blur(); await pp.waitForTimeout(450);
     if (await pp.locator('#transport').isVisible()) { await pp.locator('#toEndBtn').click(); await pp.waitForTimeout(60); } changed = String(v); }
@@ -235,7 +237,7 @@ if (byId.ddm) { tag = 'query-params'; await p.goto(pageUrl(T, '?model=ddm&p.z=2&
   await pp.locator('#fontScale').evaluate(el => { el.value = '1.6'; el.dispatchEvent(new Event('input', { bubbles: true })); }); await pp.waitForTimeout(150); const r3 = await sig('#views .pane.ref canvas');
   const keeps = JSON.stringify(r0) === JSON.stringify(r1), live = JSON.stringify(l0) !== JSON.stringify(l1), named = !np || line.includes(np.name) || line.includes('→ ' + changed);
   const resized = r2.every((s, i) => s.split(':')[0] !== r1[i].split(':')[0]), retext = r3.every((s, i) => s !== r2[i]);
-  check('pin-compare', keeps && live && named && resized && retext && /same parameters/.test(same),
+  check('pin-compare', settled && keeps && live && named && resized && retext && /same parameters/.test(same),
     `${m0.id}: before a change "${same}"; ${np ? np.name : '-'} -> ${changed}: live ${live ? 'redrawn' : 'UNCHANGED'}, reference ${keeps ? 'kept' : 'CHANGED'}, line "${line}"; resize redraws ${r2.filter((s, i) => s.split(':')[0] !== r1[i].split(':')[0]).length}/${r1.length} references, text size ${r3.filter((s, i) => s !== r2[i]).length}/${r2.length}`);
   tag = 'pin-debounce'; if (np) { await pp.locator('#pinBtn').click(); await pp.waitForTimeout(100);
     await pp.evaluate(([name, v]) => { const el = document.getElementById('f_' + name); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('pinBtn').click(); }, [np.name, np.def]);
@@ -249,6 +251,33 @@ if (byId.ddm) { tag = 'query-params'; await p.goto(pageUrl(T, '?model=ddm&p.z=2&
     if (o.sw > o.cw || !o.stacked) over.push(`${m.id} ${o.sw}px${o.stacked ? '' : ' not stacked'}`); }
   check('pin-phone-400px', over.length === 0, `400x800 pinned: ${order.length - over.length} of ${order.length} models stack the reference under the live view without horizontal overflow${over.length ? ' — ' + over.slice(0, 4).join(', ') : ''}`, { enforce: A.flag('--phone') });
   await ph.context().close(); }
+
+{ tag = 'slow'; const dir = withFixture('slow.js'), q = await newPage(), SIM_MS = 120;
+  await q.goto(pageUrl(dir, `?model=slow&p.ms=${SIM_MS}`)); await q.waitForTimeout(400);
+  const a = await q.evaluate(async () => { const st = () => [...document.querySelectorAll('#views .plot .pane.ref')].map(e => e.classList.contains('stale') ? 'wait' : (e.querySelector('canvas').__frames || []).length ? 'drawn' : 'empty');
+    const marked = () => [...document.querySelectorAll('#views .plot .pane.ref .reftag')].filter(t => /not updated yet/.test(t.textContent)).length;
+    const runs0 = window.__slowRuns, t0 = performance.now(); document.querySelector('#w_k .fbtn.sweep').click(); const block = performance.now() - t0, first = st(), markedFirst = marked();
+    let last = performance.now(), gap = 0; const iv = setInterval(() => { const n = performance.now(); gap = Math.max(gap, n - last); last = n; }, 5);
+    while (st().includes('wait') && performance.now() - t0 < 8000) await new Promise(r => setTimeout(r, 10));
+    clearInterval(iv); return { block: Math.round(block), first, markedFirst, markedDone: marked(), done: st(), runs: window.__slowRuns - runs0, gap: Math.round(gap), said: document.getElementById('live').textContent }; });
+  check('sweep-heavy-model', a.first.length === 4 && a.first.every(x => x === 'wait') && a.markedFirst === 4 && a.markedDone === 0 && a.done.every(x => x === 'drawn') && a.runs === 5 && a.block < 2.5 * SIM_MS && a.gap < 2.5 * SIM_MS && /Sweep ready/.test(a.said),
+    `a model whose simulate() takes ${SIM_MS} ms: turning sweep on holds the page for ${a.block} ms (the live run), the 4 panes wait (${a.first.join(',')}), each tagged "not updated yet" (${a.markedFirst}, then ${a.markedDone}), and are filled one per task, longest pause ${a.gap} ms, ${a.runs} runs; before, one task ran all five`);
+  const b = await q.evaluate(async () => { const st = () => [...document.querySelectorAll('#views .plot .pane.ref')].map(e => e.classList.contains('stale') ? 'wait' : 'drawn'), move = v => { const j = document.getElementById('f_j'); j.value = v; j.dispatchEvent(new Event('input', { bubbles: true })); };
+    const runs0 = window.__slowRuns, t0 = performance.now(); move(0.5);
+    while (!st().includes('wait') && performance.now() - t0 < 4000) await new Promise(r => setTimeout(r, 5));
+    const waiting = st().filter(x => x === 'wait').length, atMove = window.__slowRuns; move(0.7); await new Promise(r => setTimeout(r, 150)); const idle = window.__slowRuns;
+    while ((st().includes('wait') || window.__slowRuns === idle) && performance.now() - t0 < 8000) await new Promise(r => setTimeout(r, 10));
+    return { waiting, during: idle - atMove, runs: window.__slowRuns - atMove, done: st() }; });
+  check('sweep-superseded', b.waiting > 0 && b.during === 0 && b.runs === 5 && b.done.every(x => x === 'drawn'),
+    `a second slider move while ${b.waiting} sweep panes wait: ${b.during} runs start before the new values are simulated, then ${b.runs} runs fill the panes (${b.done.join(',')})`);
+  const HALF_MS = 30; await q.goto(pageUrl(dir, `?model=slow&p.ms=${HALF_MS}`)); await q.waitForTimeout(300);
+  const c = await q.evaluate(() => { const runs0 = window.__slowRuns; document.querySelector('#w_k .fbtn.sweep').click(); return window.__slowRuns - runs0; });
+  check('sweep-budget', c === 1, `a model whose simulate() takes ${HALF_MS} ms: the task that turns sweep on makes ${c} run (the live one), because a second would pass 50 ms`);
+  const pressed = async query => { await q.goto(pageUrl(dir, query)); await q.waitForTimeout(250); return q.evaluate(() => [...document.querySelectorAll('#f_count button')].findIndex(x => x.getAttribute('aria-pressed') === 'true')); };
+  const byIndex = await pressed('?model=slow&p.count=2'), byLabel = await pressed('?model=slow&p.count=8'), second = await pressed('?model=slow&p.count=1');
+  await q.locator('#linkBtn').click(); await q.waitForTimeout(120); const back = await pressed((await q.locator('#linkOut').inputValue()).replace(/^[^?]*/, '').replace(/#.*$/, ''));
+  check('enum-digit-labels', byIndex === 2 && byLabel === 2 && second === 1 && back === 1, `an enum whose labels are 2, 4, 8: p.count=2 is option index ${byIndex} (what Copy link writes), p.count=8 is the label at index ${byLabel}, and the copied link for index 1 opens index ${back}`);
+  await q.context().close(); }
 
 if (A.flag('--bundle')) { tag = 'bundle';
   if (!fs.existsSync(path.join(T, 'bundle.mjs'))) check('bundle', false, 'bundle.mjs is not in the template');
@@ -279,9 +308,6 @@ if (A.flag('--bundle')) { tag = 'bundle';
       `--standalone: a complete document in standards mode (${mode}), opens ${sst.model}, canvases ${JSON.stringify(spt)}, ${errs.length - before} errors${sprob.length ? '; ' + sprob.join('; ') : ''}`);
     await bp.context().close(); } }
 
-const realWarns = warns.filter(w => !/willReadFrequently/.test(w));
-check('console-and-page-errors', errs.length === 0 && realWarns.length === 0, `${errs.length} console errors or page errors, ${realWarns.length} warnings${errs.length || realWarns.length ? ': ' + [...new Set([...errs, ...realWarns])].slice(0, 5).join(' | ') : ''}`);
-check('no-external-requests', reqs.length === 0, `${reqs.length} requests that are not file://${reqs.length ? ': ' + [...new Set(reqs)].slice(0, 5).join(' ') : ''}`);
 { tag = 'explore'; const q = await newPage();
   await q.goto(pageUrl(T, '?model=ddm&lens=sim&still=1')); await q.waitForTimeout(400);
   const total = +(await q.locator('#scrub').getAttribute('max')), mid = Math.floor(total / 2);
@@ -293,6 +319,10 @@ check('no-external-requests', reqs.length === 0, `${reqs.length} requests that a
   await q.locator('#w_A .fbtn.reset').click(); await q.waitForTimeout(500);
   const back = await q.locator('#f_A').inputValue(), unmod = await q.locator('#w_A').evaluate(el => !el.classList.contains('mod'));
   check('playhead-kept', atMid && before === after && playing === 'Play' && mod && unmod && +back === 1, `a slider move keeps a playhead in the middle (${before} -> ${after}); the changed field is marked and its reset restores the default (${back})`);
+  const kept = await q.evaluate(async () => { const first = () => document.querySelector('#views canvas'), c0 = first(), el = document.getElementById('f_A'); el.value = 1.5; el.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 500)); const same = first() === c0; document.querySelector('#lensSwitch button[aria-pressed="false"]').click(); await new Promise(r => setTimeout(r, 200)); const other = first() !== c0;
+    document.querySelector('#lensSwitch [data-id="sim"]').click(); el.value = 1; el.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 500)); return { same, other }; });
+  check('cards-kept', kept.same && kept.other, `a slider move redraws on the canvases already there (${kept.same ? 'kept' : 'REBUILT'}); a lens switch builds new ones (${kept.other ? 'new' : 'KEPT'})`);
   await q.locator('#w_A .fbtn.sweep').click(); await q.waitForTimeout(900);
   const sw = await q.evaluate(() => ({ panes: [...document.querySelectorAll('#views .plot')].map(c => [...c.querySelectorAll('.pane.ref')].length), tags: [...document.querySelectorAll('#views .plot')][0] ? [...document.querySelectorAll('#views .plot')[0].querySelectorAll('.reftag')].map(t => t.textContent) : [], ranges: [...document.querySelectorAll('#views .plot')].map(c => [...c.querySelectorAll('.pane.ref canvas')].map(v => JSON.stringify((v.__frames || []).map(f => [f.x, f.y, f.scale])))), own: [...document.querySelectorAll('#views .plot')].map(c => [...c.querySelectorAll('.pane.ref canvas')].map(v => JSON.stringify((v.__frames || []).map(f => f.bars)))) }));
   const sameAxes = sw.ranges.every(r => r.length > 1 && r.every(x => x === r[0] && x !== '[]')), barsDiffer = sw.own.some(r => new Set(r).size > 1);
@@ -315,6 +345,9 @@ check('no-external-requests', reqs.length === 0, `${reqs.length} requests that a
   const fb = await q.evaluate(() => document.querySelector('#modelTabs [aria-pressed="true"]').dataset.id);
   check('hash-fallback', fb === 'ddm', `#ddm-nosuchlens opens ${fb}`);
   await q.close(); }
+const realWarns = warns.filter(w => !/willReadFrequently/.test(w));
+check('console-and-page-errors', errs.length === 0 && realWarns.length === 0, `${errs.length} console errors or page errors, ${realWarns.length} warnings${errs.length || realWarns.length ? ': ' + [...new Set([...errs, ...realWarns])].slice(0, 5).join(' | ') : ''}`);
+check('no-external-requests', reqs.length === 0, `${reqs.length} requests that are not file://${reqs.length ? ': ' + [...new Set(reqs)].slice(0, 5).join(' ') : ''}`);
 
 await browser.close();
 for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true });

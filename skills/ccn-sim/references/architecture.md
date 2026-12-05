@@ -100,7 +100,7 @@ stages stay drawn, the current one is emphasised. The playhead auto-advances slo
 |---|---|
 | `#<modelId>` or `#<modelId>-<lensKey>` | the model and lens. Read on load and on `hashchange`; rewritten with `history.replaceState` as you navigate. A plain `#name` is the only link state a hosted page (for example a Claude Artifact) passes through, which is why ids should stick to letters, digits and hyphens. |
 | `?model=&lens=` | the same, as a query (kept for existing links and screenshot commands; the hash wins if both are given) |
-| `?p.<name>=<value>` | a parameter of that model: a number (clamped to the control's range), `1`/`0` for a toggle, an option label or index for an `enum` |
+| `?p.<name>=<value>` | a parameter of that model: a number (clamped to the control's range), `1`/`0` for a toggle, an option index or label for an `enum` (**Copy link** writes the index; digits that are a valid index are read as the index, so do not rely on labels made of digits in a hand-written link) |
 | `?seed=` | the RNG seed |
 | `?head=N`, `?still=1` | open paused at playhead `N`, or at the last frame |
 | `?text=1.4` | plot text size |
@@ -175,7 +175,8 @@ print the same text. Layers:
    and is not a reserved link name; parameter names are unique identifiers with a label; numeric
    controls have `min < max`, `step > 0` and a default inside the range; `enum` and `bool` controls
    are well-formed; every view has a `title` and a `draw`; every lens has a `label`. `MODEL_ORDER`
-   and `MODELS` agree.
+   and `MODELS` agree. A model in `MODELS` that `MODEL_ORDER` leaves out has no tab: the gate
+   warns about it and checks it like the others.
 2. **simulate** runs at defaults, returns an object, and returns the *same* data for the same seed.
 3. **Every view renders** without throwing — at the start, middle **and** end of its playhead, for
    **each lens**. The gate flags a heatmap drawn without a colorbar, a non-finite axis range, a
