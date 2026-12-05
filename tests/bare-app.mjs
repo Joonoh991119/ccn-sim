@@ -86,7 +86,11 @@ edit(d9, 'engine.js', s => s.replace("const MODEL_ORDER = ['mymodel'];", () => `
   edit(du, 'engine.js', s => { must(s.includes(ORDER_LINE), 'the skeleton no longer writes ' + ORDER_LINE); return s.replace(ORDER_LINE, () => spare('return { pts:[[0,0],[1,1]] };')); });
   const g = gate(du); check(g.status === 0 && /models: 2 registered/.test(g.out) && /in MODELS but not in MODEL_ORDER, so the page has no tab for it \(checked like the others\): spare/.test(g.out), `a model in MODELS that MODEL_ORDER leaves out is warned about and checked: gate exit ${g.status}, 2 models`);
   edit(du, 'engine.js', s => s.replace('return { pts:[[0,0],[1,1]] };', "throw new Error('spare boom');"));
-  const g2 = gate(du); check(g2.status === 1 && /spare boom/.test(g2.out), `the same model with a simulate() that throws fails the gate (exit ${g2.status}); before, it passed unchecked`); }
+  const g2 = gate(du); check(g2.status === 1 && /spare boom/.test(g2.out), `the same model with a simulate() that throws fails the gate (exit ${g2.status}); before, it passed unchecked`);
+  edit(du, 'engine.js', s => s.replace(/MODELS\.spare = .*\n/, () => "MODELS.odd = { id:'odd', name:'Odd', params:[null], simulate:()=>({}), lenses:{ a:null } };\n"));
+  const g3 = gate(du); check(g3.status === 1 && /Odd\s+schema \[FAIL\]/.test(g3.out) && /\d+ FAILED/.test(g3.out) && !/TypeError/.test(g3.out), `an entry with a null parameter and a null lens fails with lines and a summary, not a stack trace (exit ${g3.status})`);
+  edit(du, 'engine.js', s => s.replace(/MODELS\.odd = .*\n/, '').replace(ORDER_LINE, 'const MODEL_ORDER = [];'));
+  const g4 = gate(du); check(g4.status === 1 && /MODEL_ORDER is empty, so the page shows no model; MODELS holds mymodel/.test(g4.out), `a model that is in MODELS while MODEL_ORDER is empty: the gate names it (exit ${g4.status})`); }
 
 const d10 = copy(); edit(d10, 'index.html', h => { must(h.includes('<script src="engine.js">') && h.includes('</style>'), 'index.html script/style');
   return h.replace('<script src="engine.js">', '<script src=engine.js>').replace('</style>', '.x{background:url(img/bg.png)}\n</style>'); });

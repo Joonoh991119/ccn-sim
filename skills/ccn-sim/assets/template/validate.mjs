@@ -99,7 +99,8 @@ if (fs.existsSync(new URL('bundle.mjs', HERE))) {
 }
 
 const env = (seed, p) => ({ rng: SIM.makeRNG(seed), seed, params: { ...(p || {}) }, batch: false });
-const def = id => { const p = {}; ((SIM.MODELS[id] || {}).params || []).forEach(s => { p[s.name] = s.default; }); return p; };
+const paramsOf = m => ((m && Array.isArray(m.params)) ? m.params : []).filter(s => s && typeof s === 'object');
+const def = id => { const p = {}; paramsOf(SIM.MODELS[id]).forEach(s => { p[s.name] = s.default; }); return p; };
 const isNum = v => typeof v === 'number' && isFinite(v);
 const allFinite = (v, depth = 0) => {
   if (typeof v === 'number') return isFinite(v);
@@ -226,7 +227,8 @@ function lintModel(key, m) {
 const TABBED = SIM.MODEL_ORDER.slice(), UNLISTED = Object.keys(SIM.MODELS).filter(id => !TABBED.includes(id)), ORDER = TABBED.concat(UNLISTED);
 const PAD = Math.max(12, ...ORDER.map(id => String((SIM.MODELS[id] || {}).name || id).length)) + 2, label = m => String(m.name).padEnd(PAD);
 console.log(`\n--- models: ${ORDER.length} registered (schema · simulate at defaults · same seed → same result) ---`);
-if (TABBED.length === 0) fatal('no model is registered — add one to MODELS and MODEL_ORDER in engine.js, or put the examples.js script line back in index.html');
+if (TABBED.length === 0) fatal(UNLISTED.length ? `MODEL_ORDER is empty, so the page shows no model; MODELS holds ${UNLISTED.join(', ')} — add ${UNLISTED.length > 1 ? 'their ids' : 'its id'} to MODEL_ORDER in engine.js`
+  : 'no model is registered — add one to MODELS and MODEL_ORDER in engine.js, or put the examples.js script line back in index.html');
 {
   const dup = TABBED.filter((id, i) => TABBED.indexOf(id) !== i), ghost = ORDER.filter(id => !SIM.MODELS[id]);
   if (dup.length || ghost.length) { console.log(`  MODEL_ORDER and MODELS agree   [${ok(false)}]${dup.length ? '  listed twice: ' + [...new Set(dup)].join(',') : ''}${ghost.length ? '  named but empty (in MODEL_ORDER without a MODELS entry, or a MODELS entry that is not a model): ' + ghost.join(',') : ''}`); finish(); }
@@ -243,8 +245,8 @@ for (const id of ORDER) {
   const m = SIM.MODELS[id], lint = lintModel(id, m), p = def(id);
   let data, threw = null; try { data = m.simulate({ ...p }, env('v-' + id, p)); } catch (e) { threw = e; }
   const specs = m.lenses ? Object.values(m.lenses) : [m];
-  const viewsOk = specs.length >= 1 && specs.every(s => Array.isArray(s.views) && s.views.length >= 1 && s.views.every(v => typeof v.draw === 'function'));
-  const nv = specs.reduce((a, s) => a + ((s.views && s.views.length) || 0), 0);
+  const viewsOk = specs.length >= 1 && specs.every(s => s && Array.isArray(s.views) && s.views.length >= 1 && s.views.every(v => v && typeof v.draw === 'function'));
+  const nv = specs.reduce((a, s) => a + ((s && s.views && s.views.length) || 0), 0);
   const ran = !threw && !!data && typeof data === 'object';
   let same = false, detErr = null; if (ran) { try { same = digest(m.simulate({ ...p }, env('det-' + id, p))) === digest(m.simulate({ ...p }, env('det-' + id, p))); } catch (e) { same = false; detErr = e; } }
   console.log(`  ${label(m)}schema [${ok(lint.length === 0)}]  simulate=${threw ? '\x1b[31mthrew\x1b[0m' : 'ok'}  views=${nv}${m.lenses ? ` (${specs.length} lenses)` : ''}  [${ok(ran && viewsOk)}]  deterministic [${ok(ran && same)}]`);
@@ -268,7 +270,7 @@ for (const id of usable) {
 console.log('\n--- parameter extremes and presets (simulate stays finite, views still draw, at each control min/max and each preset) ---');
 for (const id of usable) {
   const m = SIM.MODELS[id], base = def(id), bad = []; let draws = 0;
-  const cases = (m.params || []).flatMap(s => extremesOf(s).map(v => [`${s.name}=${v}`, { ...base, [s.name]: v }])).concat((m.presets || []).map(P => [`preset '${P.name}'`, { ...base, ...P.params }]));
+  const cases = paramsOf(m).flatMap(s => extremesOf(s).map(v => [`${s.name}=${v}`, { ...base, [s.name]: v }])).concat((m.presets || []).map(P => [`preset '${P.name}'`, { ...base, ...P.params }]));
   for (const [what, p] of cases) {
     try {
       const d = m.simulate({ ...p }, env('p-' + id + '-' + what.replace('=', ''), p));
@@ -481,9 +483,9 @@ else console.log('\n(modules/ccnlib.js is not loaded by index.html — library c
 if (ARGV.includes('--snapshot') || ARGV.includes('--against')) {
   const snap = { format: 1, seed: SNAPSHOT_SEED, models: {} };
   for (const id of usable) { const m = SIM.MODELS[id], base = def(id), cases = { default: base };
-    for (const s of (m.params || [])) for (const v of extremesOf(s)) cases[s.name + '=' + v] = { ...base, [s.name]: v };
+    for (const s of paramsOf(m)) for (const v of extremesOf(s)) cases[s.name + '=' + v] = { ...base, [s.name]: v };
     const sims = {}; for (const [name, p] of Object.entries(cases)) { try { sims[name] = digest(m.simulate({ ...p }, { rng: SIM.makeRNG(SNAPSHOT_SEED), seed: SNAPSHOT_SEED, params: { ...p }, batch: false })); } catch (e) { sims[name] = 'threw'; } }
-    snap.models[id] = { params: (m.params || []).map(s => [s.name, s.type || 'num', s.min, s.max, s.step, s.default].join(',')), simulate: sims }; }
+    snap.models[id] = { params: paramsOf(m).map(s => [s.name, s.type || 'num', s.min, s.max, s.step, s.default].join(',')), simulate: sims }; }
   console.log('\n--- snapshot ---');
   if (ARGV.includes('--against')) {
     const file = optOf('--against'); let ref = null; try { ref = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { console.log(`  cannot read ${file}: ${e.message}   [${ok(false)}]`); }
@@ -503,7 +505,7 @@ function fidelityReport() {
     const failed = T.some(t => !t.pass) || L.some(l => !l[0]) || !asserted.has(id) || !usable.includes(id) || BROKEN.has(id);
     const unmeasured = !T.length ? 'no number from the source is checked' : !RAN_OWN.has(id) ? "the check never runs this model's simulate(), so the targets may not measure it" : null;
     const why = [], open = [];
-    const soft = (m.params || []).filter(s => typeof s.from === 'string' && !s.from.startsWith('paper'));
+    const soft = paramsOf(m).filter(s => typeof s.from === 'string' && !s.from.startsWith('paper'));
     if (BROKEN.has(id)) why.push('the gate fails this model outside its targets (schema, simulate, drawing, a parameter extreme, a preset, or a check that threw): see the gate output');
     else if (failed) why.push('a check or a target fails: see the rows marked FAIL');
     else if (fails > 0) why.push(`the gate fails elsewhere (${fails} failure${fails > 1 ? 's' : ''}), and a status is only as good as the whole run: see the gate output`);
@@ -521,7 +523,7 @@ function fidelityReport() {
     if (st.why.length) out.push(...st.why.map(c => `- ${st.status}: ${c}`), '');
     if (st.open.length) out.push('Open (needs a person):', '', ...st.open.map(c => `- ${c}`), '');
     if ((S.equations || []).length) out.push('| Equation | Where in the source |', '|---|---|', ...S.equations.map(e => `| ${cell(code(e.text))} | ${cell(e.ref)} |`), '');
-    out.push('| Parameter | Default | Range | From |', '|---|---|---|---|', ...(m.params || []).map(s => `| ${cell(s.label)} (\`${s.name}\`) | ${s.type === 'enum' ? cell((s.options || [])[s.default]) : s.default}${s.unit ? ' ' + cell(s.unit) : ''} | ${s.type ? s.type : `${s.min} to ${s.max}`} | ${cell(s.from || '')} |`), '');
+    out.push('| Parameter | Default | Range | From |', '|---|---|---|---|', ...paramsOf(m).map(s => `| ${cell(s.label)} (\`${s.name}\`) | ${s.type === 'enum' ? cell((s.options || [])[s.default]) : s.default}${s.unit ? ' ' + cell(s.unit) : ''} | ${s.type ? s.type : `${s.min} to ${s.max}`} | ${cell(s.from || '')} |`), '');
     if ((TARGETS[id] || []).length) out.push('| Number from the source | Source | Simulator | Tolerance | Where | Result |', '|---|---|---|---|---|---|', ...TARGETS[id].map(t => `| ${cell(t.label)} | ${t.paper} | ${isNum(t.got) ? +t.got.toPrecision(4) : t.got} | ±${t.tol} | ${cell(t.ref)} | ${t.pass ? 'pass' : 'FAIL'} |`), '');
     if ((CHECK_LINES[id] || []).length) out.push('Other checks:', '', ...CHECK_LINES[id].map(l => `- ${l[0] ? 'pass' : 'FAIL'}: ${l[1]}`), '');
     if ((S.deviations || []).length) out.push('Deviations from the source:', '', ...S.deviations.map(d => `- ${d}`), '');

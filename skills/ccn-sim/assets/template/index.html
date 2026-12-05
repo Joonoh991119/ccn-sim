@@ -195,7 +195,7 @@ const S={ modelId:SIM.MODEL_ORDER[0], params:{}, seed:DEFAULT_SEED, data:null, s
   mem:{}, lensMem:{},
   views:[], canvases:[], anim:null, length:1, maxHead:1, head:1, playing:false, speed:SPEED.anim.value, speedMode:null, lastT:null, rafId:0, gen:0, suppress:false,
   stageMode:false, stageList:null, lens:null, lensKeys:null, loading:false,
-  pins:{}, sweeps:{}, refs:[], bound:null, resume:null, sweepKey:null, sweepRuns:new Map(), simMs:0, pump:0, cards:null };
+  pins:{}, sweeps:{}, refs:[], bound:null, resume:null, sweepKey:null, sweepRuns:new Map(), simMs:0, spent:0, pump:0, cards:null };
 function activeSpec(){ return (S.model&&S.model.lenses&&S.lens) ? S.model.lenses[S.lens] : S.model; }
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const defaultsOf=m=>{ const p={}; (m.params||[]).forEach(s=>{ p[s.name]=s.default; }); return p; };
@@ -319,22 +319,23 @@ function buildRefs(){ const id=S.modelId, spec=activeSpec(), pin=S.pins[id], sw=
   if(pin) out.push({ tag:'pinned', params:pin.params, data:pin.data, ...resolveSeq(spec, pin.params, pin.data, ' on the pinned result') });
   else if(sw){ const sp=(S.model.params||[]).find(q=>q.name===sw), vals=sp?sweepValues(sp):[], base={...(S.dataParams||S.params)}, key=JSON.stringify([id, sw, S.seed, {...base, [sw]:null}]);
     if(S.sweepKey!==key){ S.sweepKey=key; S.sweepRuns=new Map(); }
-    const t0=performance.now(); let cost=S.simMs;
+    const t0=performance.now()-S.spent; let cost=S.simMs;
     for(const v of vals){ const params={...base, [sw]:v}, tag=(sp.label||sw)+' = '+fmtVal(sp,v)+(sp.unit?' '+sp.unit:''); let run=S.sweepRuns.get(v);
       if(!run && !S.loading && performance.now()-t0+cost<=LONG_TASK_MS){ run=sweepRun(params); cost=Math.max(cost, run.ms); S.sweepRuns.set(v, run); }
       out.push({ tag, params, value:v, ...sweepPane(spec, params, run) }); } }
   return out; }
 function pumpSweep(){ const mine=++S.pump, key=S.sweepKey, waiting=()=>S.refs.some(R=>R.pending);
   const step=()=>{ if(mine!==S.pump || key!==S.sweepKey) return; const R=S.refs.find(q=>q.pending); if(!R) return;
-    const run=sweepRun(R.params); S.sweepRuns.set(R.value, run); Object.assign(R, sweepPane(activeSpec(), R.params, run)); drawAll();
+    const run=sweepRun(R.params); S.sweepRuns.set(R.value, run); Object.assign(R, sweepPane(activeSpec(), R.params, run)); dropHud(); drawAll();
     if(waiting()) setTimeout(step, 0); else say('Sweep ready.'); };
   if(waiting()) setTimeout(step, 0); }
 function haltSweep(){ if(S.refs.some(R=>R.pending)) S.pump++; }
+function dropHud(){ for(const h of $('#views').querySelectorAll('.hud')) h.remove(); }
 const mkCanvas=name=>{ const cv=document.createElement('canvas'); cv.setAttribute('role','img'); cv.setAttribute('aria-label',name); return cv; };
 function buildCards(reuse){ const vc=$('#views'), sweep=!!S.sweeps[S.modelId] && !S.pins[S.modelId];
   if(!reuse){ S.refs=buildRefs(); pumpSweep(); }
   const cards=JSON.stringify([S.modelId, S.lens, S.views.map(v=>(v&&v.title)||''), S.refs.map(R=>R.tag), sweep]), kept=[...vc.querySelectorAll('.plot')];
-  if(cards===S.cards && kept.length===S.views.length){ S.canvases=kept.map(d=>d.querySelector('.pane.live canvas'));
+  if(cards===S.cards && kept.length===S.views.length){ dropHud(); S.canvases=kept.map(d=>d.querySelector('.pane.live canvas'));
     S.refs.forEach((R,k)=>{ R.canvases=kept.map(d=>d.querySelectorAll('.pane.ref canvas')[k]); }); return; }
   S.cards=cards; vc.innerHTML=''; S.refs.forEach(R=>{ R.canvases=[]; });
   const n=S.refs.length, shown=n ? (sweep ? n : n+1) : 1;
@@ -372,7 +373,7 @@ function recompute(keep){ clearTimeout(rt); const wasPlaying=S.playing; supersed
   catch(e){ S.data=null; S.simError='simulate() threw: '+((e&&e.message)||e); console.error('[ccn-sim] simulate() threw', {model:S.modelId, error:e}); }
   finally{ S.inSim=false; S.simMs=performance.now()-t0; }
   if(!S.simError && (!S.data || typeof S.data!=='object')){ S.data=null; S.simError='simulate() returned no data object'; console.error('[ccn-sim] '+S.simError, {model:S.modelId}); }
-  bindLens(keep, wasPlaying); }
+  S.spent=S.simMs; try{ bindLens(keep, wasPlaying); } finally{ S.spent=0; } }
 function bindLens(keep, wasPlaying, reuse){ const spec=activeSpec(), key=S.modelId+'/'+(S.lens||''), live=(keep && S.bound===key) ? { head:S.head, max:S.maxHead, stage:S.stageMode } : null, prev=live ? (S.resume||live) : null; pinUi();
   S.resume = (S.simError && live) ? prev : null;
   if(S.simError){ S.stageList=null; S.stageMode=false; S.anim=null; S.length=1; S.maxHead=1; S.head=1; boot=false;
@@ -400,7 +401,7 @@ function drawOne(i, canvas, data, ui, what, replay){ const record=[];
   try{ S.views[i].draw(Plot.make(canvas, { record, replay }), data, ui); }
   catch(e){ console.error(`[ccn-sim] ${what} draw failed`, { model:S.modelId, view:S.views[i]&&S.views[i].title, index:i, error:e });
     try{ Plot.make(canvas).note('view error: '+((e&&e.message)||e)); }catch(err){ console.error(`[ccn-sim] the error note for the ${what} could not be drawn`, err); } }
-  canvas.__frames=record; return record; }
+  canvas.__frames=record; canvas.__note=false; return record; }
 const liveUi=()=>uiAt(S.head, S.playing, S.dataParams||S.params, S.stageMode?S.stageList:null, S.length);
 const refUi=R=>{ const h = R.stages ? Math.min(R.max, Math.max(0, Math.floor(S.head))) : (S.maxHead ? S.head/S.maxHead*R.max : R.max); return uiAt(h, false, R.params, R.stages, R.len); };
 function sharedAxes(lists){ const n=lists[0].length; if(!lists.every(L=>L.length===n)) return null;
@@ -408,9 +409,11 @@ function sharedAxes(lists){ const n=lists[0].length; if(!lists.every(L=>L.length
     if(all.some(q=>q.own)) return null;
     const bars=all.every(q=>q.bars.length===all[0].bars.length) ? all[0].bars.map((_,j)=>Math.max(...all.map(q=>q.bars[j]))) : null;
     return { x:[Math.min(...all.map(q=>q.x[0])), Math.max(...all.map(q=>q.x[1]))], y:[Math.min(...all.map(q=>q.y[0])), Math.max(...all.map(q=>q.y[1]))], bars }; }); }
-function paneNote(cv, text, tag){ try{ Plot.make(cv).note(text); }catch(err){ console.error('[ccn-sim] the note for a pane without data could not be drawn', {pane:tag, error:err}); } cv.__frames=[]; }
-function drawRef(i, R, replay){ const cv=R.canvases[i]; cv.parentNode.classList.toggle('stale', !!R.pending);
-  if(R.pending){ if(!cv.__frames) paneNote(cv, 'computing…', R.tag); return null; }
+function paneNote(cv, text, tag){ try{ Plot.make(cv).note(text); }catch(err){ console.error('[ccn-sim] the note for a pane without data could not be drawn', {pane:tag, error:err}); } cv.__frames=[]; cv.__note=true; }
+const WAITING=' (not updated yet)';
+function drawRef(i, R, replay){ const cv=R.canvases[i], pane=cv.parentNode, label=pane.querySelector('.reftag'), text=R.tag+(R.pending ? WAITING : '');
+  pane.classList.toggle('stale', !!R.pending); if(label && label.textContent!==text) label.textContent=text;
+  if(R.pending){ if(!cv.__frames || cv.__note) paneNote(cv, 'computing…', R.tag); return null; }
   if(R.failed){ paneNote(cv, R.failed, R.tag); return null; }
   return drawOne(i, cv, R.data, refUi(R), R.tag+' view', replay); }
 function drawAll(){ const ui=liveUi(), compare=S.refs.length>0, sweep=compare && !S.pins[S.modelId];

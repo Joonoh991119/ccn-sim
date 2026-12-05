@@ -198,7 +198,7 @@ transcription or the target is wrong.
 | Sliders | re-run the model; the playhead stays where it is |
 | ● and ↺ on a field | the value differs from its default; ↺ puts it back |
 | Preset buttons | set a named parameter set, for example the paper's values |
-| **sweep** on a field | show every view at 4 values of that parameter, side by side on the same axes. A model that takes long fills the panes one at a time; a pane that waits is dimmed, and a new slider move drops the runs still waiting |
+| **sweep** on a field | show every view at 4 values of that parameter, side by side on the same axes. A model that takes long fills the panes one at a time; a pane that waits is dimmed and tagged "not updated yet", and a new slider move drops the runs still waiting |
 | **Pin** | keep the current result beside the live one, on the same axes, with a line naming what changed |
 | | Curves and histograms share axes and bar scale. Rasters, heatmaps, images and category bars keep each pane's own axes |
 | **New sample** | draw again with a new seed and the same parameters |

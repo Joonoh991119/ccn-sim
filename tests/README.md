@@ -90,9 +90,10 @@ What it checks, on every model and lens (60 screens for the shipped template):
 - reduced motion: nothing auto-plays, and playback stops when the setting changes mid-session;
 - `runChunks` (fixture): a keyboard lens switch mid-compute lets it finish; a slider move supersedes it;
 - a `simulate()` that throws (fixture) is reported in the view area and recovers;
-- **sweep** of a slow model (fixture): the panes wait and are filled one per task, a second slider
-  move starts no run until the new values are simulated, and a slider move redraws on the canvases
-  already there; an `enum` link by index and by label when the labels are digits;
+- **sweep** of a slow model (fixture): the panes wait, tagged "not updated yet", and are filled one
+  per task; the task that turns sweep on makes no second run when that would pass 50 ms; a second
+  slider move starts no run until the new values are simulated; a slider move redraws on the
+  canvases already there; an `enum` link by index and by label when the labels are digits;
 - **Pin**: on every screen the canvas count doubles (one reference per view), all painted, and unpin
   restores it; after a parameter change the reference is unchanged, pixel for pixel, and the line
   names the change (the reference is first redrawn until two readings agree, because Chrome draws a

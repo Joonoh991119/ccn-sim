@@ -255,12 +255,13 @@ if (byId.ddm) { tag = 'query-params'; await p.goto(pageUrl(T, '?model=ddm&p.z=2&
 { tag = 'slow'; const dir = withFixture('slow.js'), q = await newPage(), SIM_MS = 120;
   await q.goto(pageUrl(dir, `?model=slow&p.ms=${SIM_MS}`)); await q.waitForTimeout(400);
   const a = await q.evaluate(async () => { const st = () => [...document.querySelectorAll('#views .plot .pane.ref')].map(e => e.classList.contains('stale') ? 'wait' : (e.querySelector('canvas').__frames || []).length ? 'drawn' : 'empty');
-    const runs0 = window.__slowRuns, t0 = performance.now(); document.querySelector('#w_k .fbtn.sweep').click(); const block = performance.now() - t0, first = st();
+    const marked = () => [...document.querySelectorAll('#views .plot .pane.ref .reftag')].filter(t => /not updated yet/.test(t.textContent)).length;
+    const runs0 = window.__slowRuns, t0 = performance.now(); document.querySelector('#w_k .fbtn.sweep').click(); const block = performance.now() - t0, first = st(), markedFirst = marked();
     let last = performance.now(), gap = 0; const iv = setInterval(() => { const n = performance.now(); gap = Math.max(gap, n - last); last = n; }, 5);
     while (st().includes('wait') && performance.now() - t0 < 8000) await new Promise(r => setTimeout(r, 10));
-    clearInterval(iv); return { block: Math.round(block), first, done: st(), runs: window.__slowRuns - runs0, gap: Math.round(gap), said: document.getElementById('live').textContent }; });
-  check('sweep-heavy-model', a.first.length === 4 && a.first.every(x => x === 'wait') && a.done.every(x => x === 'drawn') && a.runs === 5 && a.block < 2.5 * SIM_MS && a.gap < 2.5 * SIM_MS && /Sweep ready/.test(a.said),
-    `a model whose simulate() takes ${SIM_MS} ms: turning sweep on holds the page for ${a.block} ms (the live run), the 4 panes wait (${a.first.join(',')}) and are filled one per task, longest pause ${a.gap} ms, ${a.runs} runs; before, one task ran all five`);
+    clearInterval(iv); return { block: Math.round(block), first, markedFirst, markedDone: marked(), done: st(), runs: window.__slowRuns - runs0, gap: Math.round(gap), said: document.getElementById('live').textContent }; });
+  check('sweep-heavy-model', a.first.length === 4 && a.first.every(x => x === 'wait') && a.markedFirst === 4 && a.markedDone === 0 && a.done.every(x => x === 'drawn') && a.runs === 5 && a.block < 2.5 * SIM_MS && a.gap < 2.5 * SIM_MS && /Sweep ready/.test(a.said),
+    `a model whose simulate() takes ${SIM_MS} ms: turning sweep on holds the page for ${a.block} ms (the live run), the 4 panes wait (${a.first.join(',')}), each tagged "not updated yet" (${a.markedFirst}, then ${a.markedDone}), and are filled one per task, longest pause ${a.gap} ms, ${a.runs} runs; before, one task ran all five`);
   const b = await q.evaluate(async () => { const st = () => [...document.querySelectorAll('#views .plot .pane.ref')].map(e => e.classList.contains('stale') ? 'wait' : 'drawn'), move = v => { const j = document.getElementById('f_j'); j.value = v; j.dispatchEvent(new Event('input', { bubbles: true })); };
     const runs0 = window.__slowRuns, t0 = performance.now(); move(0.5);
     while (!st().includes('wait') && performance.now() - t0 < 4000) await new Promise(r => setTimeout(r, 5));
@@ -269,6 +270,9 @@ if (byId.ddm) { tag = 'query-params'; await p.goto(pageUrl(T, '?model=ddm&p.z=2&
     return { waiting, during: idle - atMove, runs: window.__slowRuns - atMove, done: st() }; });
   check('sweep-superseded', b.waiting > 0 && b.during === 0 && b.runs === 5 && b.done.every(x => x === 'drawn'),
     `a second slider move while ${b.waiting} sweep panes wait: ${b.during} runs start before the new values are simulated, then ${b.runs} runs fill the panes (${b.done.join(',')})`);
+  const HALF_MS = 30; await q.goto(pageUrl(dir, `?model=slow&p.ms=${HALF_MS}`)); await q.waitForTimeout(300);
+  const c = await q.evaluate(() => { const runs0 = window.__slowRuns; document.querySelector('#w_k .fbtn.sweep').click(); return window.__slowRuns - runs0; });
+  check('sweep-budget', c === 1, `a model whose simulate() takes ${HALF_MS} ms: the task that turns sweep on makes ${c} run (the live one), because a second would pass 50 ms`);
   const pressed = async query => { await q.goto(pageUrl(dir, query)); await q.waitForTimeout(250); return q.evaluate(() => [...document.querySelectorAll('#f_count button')].findIndex(x => x.getAttribute('aria-pressed') === 'true')); };
   const byIndex = await pressed('?model=slow&p.count=2'), byLabel = await pressed('?model=slow&p.count=8'), second = await pressed('?model=slow&p.count=1');
   await q.locator('#linkBtn').click(); await q.waitForTimeout(120); const back = await pressed((await q.locator('#linkOut').inputValue()).replace(/^[^?]*/, '').replace(/#.*$/, ''));

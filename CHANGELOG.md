@@ -9,8 +9,9 @@ Patch release: four items from the open list of 2.1.0. Shipped `simulate()` resu
 are unchanged.
 
 - **A sweep no longer holds the page for four runs.** Sweep runs are made in the same task only
-  while they fit in 50 ms. The rest are made one per task: a pane that waits is dimmed (and says
-  "computing…" if it has no picture yet), and a new slider move drops the runs still waiting. With
+  while that task, the live run included, stays within 50 ms. The rest are made one per task: a
+  pane that waits is dimmed and tagged "not updated yet", also in a saved PNG (it says "computing…"
+  if it has no picture yet), and a new slider move drops the runs still waiting. With
   the Kuramoto example, turning sweep on held the page for 257 ms (headless Chrome, three runs); it
   now holds it for 55 ms (the live run) and then for one run at a time, at most 55 ms. A model that
   fills in through `runChunks` still makes each sweep pane in one piece.
@@ -23,7 +24,9 @@ are unchanged.
   frame pinned and 10 ms with four swept panes, so it is left as it is.
 - **The gate checks a model that `MODEL_ORDER` leaves out.** A model in `MODELS` without a tab
   was warned about and then skipped, so a broken one, or one that claims a paper, passed. It is now
-  linted, simulated, drawn and reported like the others; the warning stays.
+  linted, simulated, drawn and reported like the others; the warning stays. When `MODEL_ORDER` is
+  empty the gate names the models it found in `MODELS`. An entry with a null parameter or a null
+  lens fails with lines and a summary; it used to end the gate with a stack trace.
 - **An `enum` whose labels are digits opens from its own link.** `?p.<name>=2` was matched
   against the labels first, so with the options 2, 4, 8 the link written for the third option
   opened the first. Digits that are a valid option index are now read as the index, which is what
@@ -32,6 +35,14 @@ are unchanged.
   block ran after that count. Its pinned-reference comparison first redraws the reference until two
   readings agree: Chrome draws a canvas differently once it has been read back, which the rebuilt
   canvases used to hide. The comparison itself is still pixel for pixel.
+
+One independent review of this release found six defects (one medium: a PNG saved while panes
+waited mixed old and new results with no mark). All six are fixed above and each has a check.
+
+Known: a pane that waits keeps its old picture at its old size until its run ends, so it is
+stretched if the window is resized meanwhile. Two parameters with the same label, unit and range
+give the same pane tags, so switching the sweep between them keeps the dimmed pictures until the
+runs end.
 
 Still open from the 2.1.0 list: marking a control with no effect, half ticks on a whole-number axis,
 annotations on shared axes, the phone layout, diagram text at 390 px, the plugin download, a typed
