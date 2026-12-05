@@ -81,6 +81,13 @@ edit(d9, 'engine.js', s => s.replace("const MODEL_ORDER = ['mymodel'];", () => `
   const MODEL_ORDER = ['mymodel','my','my-a'];`));
 { const g = gate(d9); check(g.status === 1 && /#my-a-b opens my lens a-b, not my-a lens b/.test(g.out), `two models whose links collide (#my-a-b): gate exit ${g.status} and names the link`); }
 
+{ const du = copy(); makeBare(du); addSkeleton(du, { withCheck: true }); const ORDER_LINE = "const MODEL_ORDER = ['mymodel'];";
+  const spare = body => `MODELS.spare = { id:'spare', name:'Spare', params:[], simulate:()=>{ ${body} }, views:[{ title:'v', draw:(g, d)=>{ g.frame({ x:[0,1], y:[0,1] }); g.line(d.pts); } }] };\n  ${ORDER_LINE}`;
+  edit(du, 'engine.js', s => { must(s.includes(ORDER_LINE), 'the skeleton no longer writes ' + ORDER_LINE); return s.replace(ORDER_LINE, () => spare('return { pts:[[0,0],[1,1]] };')); });
+  const g = gate(du); check(g.status === 0 && /models: 2 registered/.test(g.out) && /in MODELS but not in MODEL_ORDER, so the page has no tab for it \(checked like the others\): spare/.test(g.out), `a model in MODELS that MODEL_ORDER leaves out is warned about and checked: gate exit ${g.status}, 2 models`);
+  edit(du, 'engine.js', s => s.replace('return { pts:[[0,0],[1,1]] };', "throw new Error('spare boom');"));
+  const g2 = gate(du); check(g2.status === 1 && /spare boom/.test(g2.out), `the same model with a simulate() that throws fails the gate (exit ${g2.status}); before, it passed unchecked`); }
+
 const d10 = copy(); edit(d10, 'index.html', h => { must(h.includes('<script src="engine.js">') && h.includes('</style>'), 'index.html script/style');
   return h.replace('<script src="engine.js">', '<script src=engine.js>').replace('</style>', '.x{background:url(img/bg.png)}\n</style>'); });
 { const B = await import(pathToFileURL(path.join(d10, 'bundle.mjs')).href), b = B.bundle(d10, { title: 'Bare App Bundle' }), pr = B.bundleProblems(b.html);

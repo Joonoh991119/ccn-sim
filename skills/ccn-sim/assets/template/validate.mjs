@@ -99,7 +99,7 @@ if (fs.existsSync(new URL('bundle.mjs', HERE))) {
 }
 
 const env = (seed, p) => ({ rng: SIM.makeRNG(seed), seed, params: { ...(p || {}) }, batch: false });
-const def = id => { const p = {}; (SIM.MODELS[id].params || []).forEach(s => { p[s.name] = s.default; }); return p; };
+const def = id => { const p = {}; ((SIM.MODELS[id] || {}).params || []).forEach(s => { p[s.name] = s.default; }); return p; };
 const isNum = v => typeof v === 'number' && isFinite(v);
 const allFinite = (v, depth = 0) => {
   if (typeof v === 'number') return isFinite(v);
@@ -223,19 +223,19 @@ function lintModel(key, m) {
   return bad;
 }
 
-const ORDER = SIM.MODEL_ORDER.slice();
+const TABBED = SIM.MODEL_ORDER.slice(), UNLISTED = Object.keys(SIM.MODELS).filter(id => !TABBED.includes(id)), ORDER = TABBED.concat(UNLISTED);
 const PAD = Math.max(12, ...ORDER.map(id => String((SIM.MODELS[id] || {}).name || id).length)) + 2, label = m => String(m.name).padEnd(PAD);
 console.log(`\n--- models: ${ORDER.length} registered (schema · simulate at defaults · same seed → same result) ---`);
-if (ORDER.length === 0) fatal('no model is registered — add one to MODELS and MODEL_ORDER in engine.js, or put the examples.js script line back in index.html');
+if (TABBED.length === 0) fatal('no model is registered — add one to MODELS and MODEL_ORDER in engine.js, or put the examples.js script line back in index.html');
 {
-  const dup = ORDER.filter((id, i) => ORDER.indexOf(id) !== i), ghost = ORDER.filter(id => !SIM.MODELS[id]), hidden = Object.keys(SIM.MODELS).filter(id => !ORDER.includes(id));
-  if (dup.length || ghost.length) { console.log(`  MODEL_ORDER and MODELS agree   [${ok(false)}]${dup.length ? '  listed twice: ' + [...new Set(dup)].join(',') : ''}${ghost.length ? '  in MODEL_ORDER but not in MODELS: ' + ghost.join(',') : ''}`); finish(); }
-  if (hidden.length) warn(`in MODELS but not in MODEL_ORDER (no tab, not checked): ${hidden.join(', ')}`);
+  const dup = TABBED.filter((id, i) => TABBED.indexOf(id) !== i), ghost = ORDER.filter(id => !SIM.MODELS[id]);
+  if (dup.length || ghost.length) { console.log(`  MODEL_ORDER and MODELS agree   [${ok(false)}]${dup.length ? '  listed twice: ' + [...new Set(dup)].join(',') : ''}${ghost.length ? '  named but empty (in MODEL_ORDER without a MODELS entry, or a MODELS entry that is not a model): ' + ghost.join(',') : ''}`); finish(); }
+  if (UNLISTED.length) warn(`in MODELS but not in MODEL_ORDER, so the page has no tab for ${UNLISTED.length > 1 ? 'them' : 'it'} (checked like the others): ${UNLISTED.join(', ')}`);
 }
 {
   const lensOf = id => (SIM.MODELS[id] && SIM.MODELS[id].lenses) || null;
-  const resolve = h => { if (ORDER.includes(h)) return h; for (let i = h.indexOf('-'); i > 0; i = h.indexOf('-', i + 1)) { const id = h.slice(0, i), k = h.slice(i + 1); if (ORDER.includes(id) && lensOf(id) && Object.prototype.hasOwnProperty.call(lensOf(id), k)) return id + ' lens ' + k; } return 'nothing'; };
-  const clash = []; for (const id of ORDER) for (const k of Object.keys(lensOf(id) || {})) { const r = resolve(id + '-' + k); if (r !== id + ' lens ' + k) clash.push(`#${id}-${k} opens ${r}, not ${id} lens ${k}: rename the id or the lens key`); }
+  const resolve = h => { if (TABBED.includes(h)) return h; for (let i = h.indexOf('-'); i > 0; i = h.indexOf('-', i + 1)) { const id = h.slice(0, i), k = h.slice(i + 1); if (TABBED.includes(id) && lensOf(id) && Object.prototype.hasOwnProperty.call(lensOf(id), k)) return id + ' lens ' + k; } return 'nothing'; };
+  const clash = []; for (const id of TABBED) for (const k of Object.keys(lensOf(id) || {})) { const r = resolve(id + '-' + k); if (r !== id + ' lens ' + k) clash.push(`#${id}-${k} opens ${r}, not ${id} lens ${k}: rename the id or the lens key`); }
   console.log(`  every #model-lens link opens its own screen   [${ok(clash.length === 0)}]`); clash.forEach(c => console.log('    ' + c));
 }
 const usable = [], BROKEN = new Set();

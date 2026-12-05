@@ -3,6 +3,40 @@
 The plugin version lives in `.claude-plugin/plugin.json` only. Releases before 1.22.0 are described
 in the git history.
 
+## 2.1.1
+
+Patch release: four items from the open list of 2.1.0. Shipped `simulate()` results and drawings
+are unchanged.
+
+- **A sweep no longer holds the page for four runs.** Sweep runs are made in the same task only
+  while they fit in 50 ms. The rest are made one per task: a pane that waits is dimmed (and says
+  "computing…" if it has no picture yet), and a new slider move drops the runs still waiting. With
+  the Kuramoto example, turning sweep on held the page for 257 ms (headless Chrome, three runs); it
+  now holds it for 55 ms (the live run) and then for one run at a time, at most 55 ms. A model that
+  fills in through `runChunks` still makes each sweep pane in one piece.
+- **A slider move redraws on the canvases already there.** The view cards were rebuilt on every
+  run. They are now rebuilt only when the model, lens, views or panes change, so a pane keeps its
+  last picture until the new one is ready.
+- **The swept view is drawn once fewer.** In a sweep the live pane is hidden; it was still drawn,
+  twice. The second drawing that finds the shared axes remains for the panes on screen. Measured in
+  headless Chrome over the 21 examples with every canvas read back each frame: at most 5 ms per
+  frame pinned and 10 ms with four swept panes, so it is left as it is.
+- **The gate checks a model that `MODEL_ORDER` leaves out.** A model in `MODELS` without a tab
+  was warned about and then skipped, so a broken one, or one that claims a paper, passed. It is now
+  linted, simulated, drawn and reported like the others; the warning stays.
+- **An `enum` whose labels are digits opens from its own link.** `?p.<name>=2` was matched
+  against the labels first, so with the options 2, 4, 8 the link written for the third option
+  opened the first. Digits that are a valid option index are now read as the index, which is what
+  **Copy link** writes.
+- The browser smoke counts console errors and outside requests after its last block; the toolbox
+  block ran after that count. Its pinned-reference comparison first redraws the reference until two
+  readings agree: Chrome draws a canvas differently once it has been read back, which the rebuilt
+  canvases used to hide. The comparison itself is still pixel for pixel.
+
+Still open from the 2.1.0 list: marking a control with no effect, half ticks on a whole-number axis,
+annotations on shared axes, the phone layout, diagram text at 390 px, the plugin download, a typed
+target value or a wrong page reference, and a view whose number of plots varies.
+
 ## 2.1.0
 
 Minor release from an adversarial review of the whole system (the GUI in a real browser, and the

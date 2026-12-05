@@ -86,6 +86,7 @@ input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;bac
 .plot.pinned{display:grid; grid-template-columns:repeat(var(--panes,2),minmax(0,1fr))}
 .plot .pane{position:relative; min-width:0; min-height:0} .plot .pane.ref{border-left:1px dashed var(--edge-2)} .plot:not(.pinned)>.pane{position:absolute; inset:0}
 .plot.sweep>.pane.live{display:none} .plot.sweep>.pane.ref:nth-child(2){border-left:0}
+.plot .pane canvas{transition:opacity .15s} .plot .pane.stale canvas{opacity:.45; transition-delay:.12s}
 .reftag{position:absolute; top:0; left:0; right:0; height:var(--tag-h); line-height:var(--tag-h); z-index:1; font-family:var(--mono); font-size:10.5px; font-weight:600; color:var(--ink); background:var(--surface-2); border-bottom:1px solid var(--edge); padding:0 8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center; pointer-events:none}
 .plot.pinned .pane canvas{top:var(--tag-h); height:calc(100% - var(--tag-h))} .plot.pinned .pane .hud{top:var(--tag-h)}
 .pinline{margin:0; padding:9px 18px 0; font-family:var(--mono); font-size:11.5px; color:var(--ink); line-height:1.45; overflow-wrap:anywhere}
@@ -184,7 +185,7 @@ const isModel=id=>SIM.MODEL_ORDER.includes(id);
 const DEFAULT_SEED='ccn-sim';
 const SPEED={ anim:{min:1, max:800, step:1, value:12, unit:'frames'}, stage:{min:0.2, max:8, step:0.1, value:1.4, unit:'steps'} };
 const WAIT={ simulate:220, resize:90, copied:1400 };
-const SWEEP_PANES=4;
+const SWEEP_PANES=4, LONG_TASK_MS=50;
 const round4=v=>+(+v).toFixed(4);
 const sameVal=(a,b)=>a===b || (typeof a==='number' && typeof b==='number' && Math.abs(a-b)<1e-9);
 const seedValue=()=>$('#seedInput').value||DEFAULT_SEED;
@@ -194,7 +195,7 @@ const S={ modelId:SIM.MODEL_ORDER[0], params:{}, seed:DEFAULT_SEED, data:null, s
   mem:{}, lensMem:{},
   views:[], canvases:[], anim:null, length:1, maxHead:1, head:1, playing:false, speed:SPEED.anim.value, speedMode:null, lastT:null, rafId:0, gen:0, suppress:false,
   stageMode:false, stageList:null, lens:null, lensKeys:null, loading:false,
-  pins:{}, sweeps:{}, refs:[], bound:null, resume:null, sweepKey:null, sweepRuns:new Map() };
+  pins:{}, sweeps:{}, refs:[], bound:null, resume:null, sweepKey:null, sweepRuns:new Map(), simMs:0, pump:0, cards:null };
 function activeSpec(){ return (S.model&&S.model.lenses&&S.lens) ? S.model.lenses[S.lens] : S.model; }
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const defaultsOf=m=>{ const p={}; (m.params||[]).forEach(s=>{ p[s.name]=s.default; }); return p; };
@@ -209,7 +210,7 @@ function writeHash(){ const h='#'+S.modelId+(S.lens?'-'+S.lens:'');
   try{ history.replaceState(null,'',location.pathname+h); }catch(e){ try{ history.replaceState(null,'',h); }catch(err){ console.warn('[ccn-sim] the address bar could not be updated', err); } } }
 function coerce(spec,raw){
   if(spec.type==='bool') return /^(1|true|on|yes)$/i.test(raw) ? true : /^(0|false|off|no)$/i.test(raw) ? false : undefined;
-  if(spec.type==='enum'){ const opts=spec.options||[]; let i=opts.indexOf(raw); if(i<0 && /^\d+$/.test(raw)) i=+raw; return (i>=0 && i<opts.length) ? i : undefined; }
+  if(spec.type==='enum'){ const opts=spec.options||[], i=(/^\d+$/.test(raw) && +raw<opts.length) ? +raw : opts.indexOf(raw); return i>=0 ? i : undefined; }
   const v=parseFloat(raw); return Number.isFinite(v) ? clamp(spec.int?Math.round(v):v, spec.min, spec.max) : undefined; }
 function stateUrl(){ const q=new URLSearchParams(); q.set('model',S.modelId); if(S.lens) q.set('lens',S.lens);
   const seed=seedValue(); if(seed!==DEFAULT_SEED) q.set('seed',seed);
@@ -306,22 +307,36 @@ function sweepValues(sp){ const vals=[], last=Math.floor((sp.max-sp.min)/sp.step
   for(let k=0;k<SWEEP_PANES;k++){ const v=round4(sp.min+Math.round(last*k/(SWEEP_PANES-1))*sp.step); if(!vals.includes(v)) vals.push(v); }
   return vals; }
 function simulateAt(params, seed){ return S.model.simulate({...params}, { rng:SIM.makeRNG(seed), seed, params:{...params}, batch:false }); }
+function sweepRun(params){ const run={data:null, failed:null, ms:0}, t0=performance.now();
+  S.inSim=true; try{ run.data=simulateAt(params, S.seed); if(!run.data || typeof run.data!=='object') run.failed='simulate() returned no data'; }
+  catch(e){ run.failed='simulate() threw: '+((e&&e.message)||e); console.error('[ccn-sim] simulate() threw in the sweep', {model:S.modelId, params, error:e}); }
+  finally{ S.inSim=false; }
+  run.ms=performance.now()-t0; return run; }
+const NO_SEQ={ stages:null, len:1, max:1 };
+function sweepPane(spec, params, run){ return !run ? { data:null, failed:null, pending:true, ...NO_SEQ } : run.failed ? { data:null, failed:run.failed, pending:false, ...NO_SEQ }
+  : { data:run.data, failed:null, pending:false, ...resolveSeq(spec, params, run.data, ' in the sweep') }; }
 function buildRefs(){ const id=S.modelId, spec=activeSpec(), pin=S.pins[id], sw=S.sweeps[id], out=[];
   if(pin) out.push({ tag:'pinned', params:pin.params, data:pin.data, ...resolveSeq(spec, pin.params, pin.data, ' on the pinned result') });
   else if(sw){ const sp=(S.model.params||[]).find(q=>q.name===sw), vals=sp?sweepValues(sp):[], base={...(S.dataParams||S.params)}, key=JSON.stringify([id, sw, S.seed, {...base, [sw]:null}]);
     if(S.sweepKey!==key){ S.sweepKey=key; S.sweepRuns=new Map(); }
+    const t0=performance.now(); let cost=S.simMs;
     for(const v of vals){ const params={...base, [sw]:v}, tag=(sp.label||sw)+' = '+fmtVal(sp,v)+(sp.unit?' '+sp.unit:''); let run=S.sweepRuns.get(v);
-      if(!run){ run={data:null, failed:null};
-        S.inSim=true; try{ run.data=simulateAt(params, S.seed); if(!run.data || typeof run.data!=='object') run.failed='simulate() returned no data'; }
-        catch(e){ run.failed='simulate() threw: '+((e&&e.message)||e); console.error('[ccn-sim] simulate() threw in the sweep', {model:id, param:sw, value:v, error:e}); }
-        finally{ S.inSim=false; }
-        S.sweepRuns.set(v, run); }
-      const {data, failed}=run;
-      out.push(failed ? { tag, params, data:null, failed, stages:null, len:1, max:1 } : { tag, params, data, ...resolveSeq(spec, params, data, ' in the sweep') }); } }
+      if(!run && !S.loading && performance.now()-t0+cost<=LONG_TASK_MS){ run=sweepRun(params); cost=Math.max(cost, run.ms); S.sweepRuns.set(v, run); }
+      out.push({ tag, params, value:v, ...sweepPane(spec, params, run) }); } }
   return out; }
+function pumpSweep(){ const mine=++S.pump, key=S.sweepKey, waiting=()=>S.refs.some(R=>R.pending);
+  const step=()=>{ if(mine!==S.pump || key!==S.sweepKey) return; const R=S.refs.find(q=>q.pending); if(!R) return;
+    const run=sweepRun(R.params); S.sweepRuns.set(R.value, run); Object.assign(R, sweepPane(activeSpec(), R.params, run)); drawAll();
+    if(waiting()) setTimeout(step, 0); else say('Sweep ready.'); };
+  if(waiting()) setTimeout(step, 0); }
+function haltSweep(){ if(S.refs.some(R=>R.pending)) S.pump++; }
 const mkCanvas=name=>{ const cv=document.createElement('canvas'); cv.setAttribute('role','img'); cv.setAttribute('aria-label',name); return cv; };
-function buildCards(reuse){ const vc=$('#views'); vc.innerHTML=''; const sweep=!!S.sweeps[S.modelId] && !S.pins[S.modelId];
-  if(!reuse) S.refs=buildRefs(); S.refs.forEach(R=>{ R.canvases=[]; });
+function buildCards(reuse){ const vc=$('#views'), sweep=!!S.sweeps[S.modelId] && !S.pins[S.modelId];
+  if(!reuse){ S.refs=buildRefs(); pumpSweep(); }
+  const cards=JSON.stringify([S.modelId, S.lens, S.views.map(v=>(v&&v.title)||''), S.refs.map(R=>R.tag), sweep]), kept=[...vc.querySelectorAll('.plot')];
+  if(cards===S.cards && kept.length===S.views.length){ S.canvases=kept.map(d=>d.querySelector('.pane.live canvas'));
+    S.refs.forEach((R,k)=>{ R.canvases=kept.map(d=>d.querySelectorAll('.pane.ref canvas')[k]); }); return; }
+  S.cards=cards; vc.innerHTML=''; S.refs.forEach(R=>{ R.canvases=[]; });
   const n=S.refs.length, shown=n ? (sweep ? n : n+1) : 1;
   vc.classList.toggle('pinned', n>0); vc.classList.toggle('sweep', sweep&&n>0); vc.style.setProperty('--rows', shown);
   S.canvases=S.views.map((v,vi)=>{ const d=document.createElement('div'); d.className='plot'; d.style.setProperty('--panes', shown); d.style.setProperty('--rows', shown);
@@ -347,15 +362,15 @@ function pinUi(){ const P=S.pins[S.modelId], b=$('#pinBtn'), line=$('#pinLine'),
   const diff=[]; for(const s of (S.model.params||[])){ const a=P.params[s.name], c=S.params[s.name]; if(a!==c) diff.push(`${s.label||s.name} ${fmtVal(s,a)} → ${fmtVal(s,c)}`); }
   const seed=seedValue(); if(P.seed!==seed) diff.push(`seed ${P.seed} → ${seed}`);
   line.hidden=false; line.textContent = diff.length ? 'Pinned → now: '+diff.join(', ') : 'Pinned: the same parameters and seed as now'; }
-function showProblem(title, detail){ const vc=$('#views'); vc.innerHTML=''; S.views=[]; S.canvases=[]; S.refs=[]; vc.classList.remove('pinned','sweep');
+function showProblem(title, detail){ const vc=$('#views'); vc.innerHTML=''; S.views=[]; S.canvases=[]; S.refs=[]; S.cards=null; vc.classList.remove('pinned','sweep');
   const d=document.createElement('div'); d.className='empty'; d.setAttribute('role','alert'); const b=document.createElement('b'); b.textContent=title;
   d.appendChild(b); d.appendChild(document.createElement('br')); d.appendChild(document.createTextNode(detail)); vc.appendChild(d); }
 
 function recompute(keep){ clearTimeout(rt); const wasPlaying=S.playing; supersede(); staleLink(); S.seed=seedValue();
-  const env={ rng:SIM.makeRNG(S.seed), seed:S.seed, params:{...S.params} }; S.simError=null; S.dataParams={...S.params};
+  const env={ rng:SIM.makeRNG(S.seed), seed:S.seed, params:{...S.params} }, t0=performance.now(); S.simError=null; S.dataParams={...S.params};
   S.inSim=true; try{ S.data=S.model.simulate({...S.params}, env); }
   catch(e){ S.data=null; S.simError='simulate() threw: '+((e&&e.message)||e); console.error('[ccn-sim] simulate() threw', {model:S.modelId, error:e}); }
-  finally{ S.inSim=false; }
+  finally{ S.inSim=false; S.simMs=performance.now()-t0; }
   if(!S.simError && (!S.data || typeof S.data!=='object')){ S.data=null; S.simError='simulate() returned no data object'; console.error('[ccn-sim] '+S.simError, {model:S.modelId}); }
   bindLens(keep, wasPlaying); }
 function bindLens(keep, wasPlaying, reuse){ const spec=activeSpec(), key=S.modelId+'/'+(S.lens||''), live=(keep && S.bound===key) ? { head:S.head, max:S.maxHead, stage:S.stageMode } : null, prev=live ? (S.resume||live) : null; pinUi();
@@ -393,17 +408,21 @@ function sharedAxes(lists){ const n=lists[0].length; if(!lists.every(L=>L.length
     if(all.some(q=>q.own)) return null;
     const bars=all.every(q=>q.bars.length===all[0].bars.length) ? all[0].bars.map((_,j)=>Math.max(...all.map(q=>q.bars[j]))) : null;
     return { x:[Math.min(...all.map(q=>q.x[0])), Math.max(...all.map(q=>q.x[1]))], y:[Math.min(...all.map(q=>q.y[0])), Math.max(...all.map(q=>q.y[1]))], bars }; }); }
-function drawRef(i, R, replay){ if(R.failed){ try{ Plot.make(R.canvases[i]).note(R.failed); }catch(err){ console.error('[ccn-sim] the note for a failed pane could not be drawn', {pane:R.tag, error:err}); } R.canvases[i].__frames=[]; return null; }
-  return drawOne(i, R.canvases[i], R.data, refUi(R), R.tag+' view', replay); }
-function drawAll(){ const ui=liveUi(), compare=S.refs.length>0;
+function paneNote(cv, text, tag){ try{ Plot.make(cv).note(text); }catch(err){ console.error('[ccn-sim] the note for a pane without data could not be drawn', {pane:tag, error:err}); } cv.__frames=[]; }
+function drawRef(i, R, replay){ const cv=R.canvases[i]; cv.parentNode.classList.toggle('stale', !!R.pending);
+  if(R.pending){ if(!cv.__frames) paneNote(cv, 'computing…', R.tag); return null; }
+  if(R.failed){ paneNote(cv, R.failed, R.tag); return null; }
+  return drawOne(i, cv, R.data, refUi(R), R.tag+' view', replay); }
+function drawAll(){ const ui=liveUi(), compare=S.refs.length>0, sweep=compare && !S.pins[S.modelId];
   for(let i=0;i<S.views.length && i<S.canvases.length;i++){
-    const live=drawOne(i, S.canvases[i], S.data, ui, 'view');
+    const live=sweep ? null : drawOne(i, S.canvases[i], S.data, ui, 'view');
     if(!compare) continue;
-    const recs=S.refs.map(R=>drawRef(i, R)).filter(Boolean); if(!recs.length) continue;
-    const shared=sharedAxes(S.sweeps[S.modelId]&&!S.pins[S.modelId] ? recs : [live, ...recs]); if(!shared) continue;
-    drawOne(i, S.canvases[i], S.data, ui, 'view', shared); S.refs.forEach(R=>drawRef(i, R, shared)); } }
+    const recs=S.refs.map(R=>drawRef(i, R)).filter(Boolean), lists=sweep ? recs : [live, ...recs]; if(lists.length<2) continue;
+    const shared=sharedAxes(lists); if(!shared) continue;
+    if(!sweep) drawOne(i, S.canvases[i], S.data, ui, 'view', shared);
+    S.refs.forEach(R=>drawRef(i, R, shared)); } }
 function redrawAll(){ drawAll(); }
-let rt; function schedule(){ clearTimeout(rt); staleLink(); rt=setTimeout(()=>{ if(!S.suppress) recompute(true); }, WAIT.simulate); }
+let rt; function schedule(){ clearTimeout(rt); staleLink(); haltSweep(); rt=setTimeout(()=>{ if(!S.suppress) recompute(true); }, WAIT.simulate); }
 
 function loop(now){ if(S.lastT==null) S.lastT=now; const fdt=Math.min(0.1,(now-S.lastT)/1000); S.lastT=now;
   let ended=false;
@@ -453,7 +472,7 @@ function savePng(card, vi, name){ const panes=[...card.querySelectorAll('.pane')
   out.toBlob(b=>{ if(b){ download(fileStem()+'-'+(vi+1)+'.png', b); say('Saved the view "'+name+'" as an image.'); } else { console.error('[ccn-sim] the browser returned no image for the view', {view:name}); say('The image could not be made.'); } }); }
 $('#dataBtn').onclick=()=>{ if(!S.data) return;
   const plain=(k,v)=> typeof v==='function' ? undefined : ArrayBuffer.isView(v) ? Array.from(v) : (typeof v==='number' && !Number.isFinite(v)) ? String(v) : v;
-  const doc={ app:document.title, model:S.modelId, name:S.model.name, lens:S.lens, seed:S.seed, params:S.dataParams||S.params, source:S.model.source||null, link:stateUrl(), data:S.data, panes:S.refs.map(R=>({ pane:R.tag, params:R.params, data:R.data })) };
+  const doc={ app:document.title, model:S.modelId, name:S.model.name, lens:S.lens, seed:S.seed, params:S.dataParams||S.params, source:S.model.source||null, link:stateUrl(), data:S.data, panes:S.refs.map(R=>({ pane:R.tag, params:R.params, data:R.data, ...(R.failed ? {failed:R.failed} : R.pending ? {pending:true} : {}) })) };
   let text; try{ text=JSON.stringify(doc, plain); }catch(e){ console.error('[ccn-sim] the data could not be written as JSON', {model:S.modelId, error:e}); say('The data could not be saved: '+((e&&e.message)||e)); return; }
   download(fileStem()+'.json', new Blob([text], {type:'application/json'})); say('Saved the parameters, seed and data as JSON.'); };
 $('#diceBtn').onclick=()=>{ $('#seedInput').value='seed-'+Math.floor(Math.random()*1e6).toString(36); schedule(); };
