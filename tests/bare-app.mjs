@@ -19,6 +19,8 @@ const LOAD = `globalThis.window=globalThis;globalThis.document={createElement:()
 const registry = dir => JSON.parse(spawnSync('node', ['-e', LOAD + 'console.log(JSON.stringify(SIM.MODEL_ORDER))'], { cwd: dir, encoding: 'utf8' }).stdout);
 const ORDER = registry(SRC), N = ORDER.length, LAST = ORDER[N - 1];
 const gate = dir => { const r = spawnSync('node', ['validate.mjs'], { cwd: dir, encoding: 'utf8' }); return { status: r.status, out: strip((r.stdout || '') + (r.stderr || '')) }; };
+const warningsOf = out => [...new Set(out.split('\n').filter(l => l.includes('⚠')).map(l => l.trim()))];
+const SHIPPED_WARNINGS = warningsOf(gate(SRC).out);
 
 function makeBare(dir) {
   fs.rmSync(path.join(dir, 'examples.js')); fs.rmSync(path.join(dir, 'examples.checks.mjs'));
@@ -52,7 +54,7 @@ const d3 = copy(); makeBare(d3); addSkeleton(d3, { withCheck: false });
 const d4 = copy();
 edit(d4, 'examples.js', s => { const a = s.indexOf(`\n    ${LAST}: {\n`), b = s.indexOf('\n    },\n', a); must(a > 0 && b > a, `cannot find the ${LAST} entry in examples.js`);
   const t = s.slice(0, a) + s.slice(b + '\n    },'.length); must(t.includes(`,'${LAST}']`), `MODEL_ORDER no longer ends in '${LAST}'`); return t.replace(`,'${LAST}']`, ']'); });
-{ const g = gate(d4); check(g.status === 0 && new RegExp(`models: ${N - 1} registered`).test(g.out) && !/warning/.test(g.out), `examples.js with the ${LAST} example deleted (its check still in examples.checks.mjs): gate exit ${g.status}, ${N - 1} models`);
+{ const g = gate(d4); check(g.status === 0 && new RegExp(`models: ${N - 1} registered`).test(g.out) && warningsOf(g.out).every(w => SHIPPED_WARNINGS.includes(w)), `examples.js with the ${LAST} example deleted (its check still in examples.checks.mjs): gate exit ${g.status}, ${N - 1} models, no warning the full template does not give (${SHIPPED_WARNINGS.length})`);
   if (g.status !== 0) console.log(g.out.split('\n').filter(l => /FAIL|threw|Error/.test(l)).slice(0, 6).join('\n')); }
 
 const d5 = copy(); addSkeleton(d5, { withCheck: true });

@@ -222,11 +222,30 @@
       blurb:'Remember N items on a feature circle, then report one. A limited resource sets recall precision; reports are a mixture of accurate memory, swaps to a non-target, and uniform guesses (Bays & Husain; Zhang & Luck).',
       note:'Set size N sets how many non-targets can attract swaps. Recall precision here is the κ slider itself: it does not fall with N in this simulation (the Set size → precision panel shows the resource account\'s power law for how it would). Swaps put mass under the non-targets; guesses raise a flat floor. The error histogram = target peak (κ) + swap bumps + uniform. Step through encode, recall, and decompose.',
       params:[
-        {name:'N',      label:'Set size N', min:1, max:8, step:1, default:4, int:true},
-        {name:'kappa',  label:'Precision κ', min:1, max:60, step:1, default:16},
-        {name:'pSwap',  label:'Swap rate β', min:0, max:0.6, step:0.02, default:0.15},
-        {name:'pGuess', label:'Guess rate γ', min:0, max:0.6, step:0.02, default:0.1},
-        {name:'nTrials',label:'Trials', min:100, max:6000, step:100, default:1500, int:true},
+        {name:'N',      label:'Set size N', min:1, max:8, step:1, default:4, int:true, from:'assumed: one of the four array sizes the paper tests, 1, 2, 4 and 6 items (Methods, p. 2); the slider also allows sizes it does not test'},
+        {name:'kappa',  label:'Precision κ', min:1, max:60, step:1, default:16, from:'assumed: an illustrative value, not the paper\'s. The paper gives the width of the memory distribution as a circular SD σ for each array size (Fig. 3d); κ = 16 is σ ≈ 14.6°, between its one-item and two-item values'},
+        {name:'pSwap',  label:'Swap rate β', min:0, max:0.6, step:0.02, default:0.15, from:'assumed: an illustrative value, not the paper\'s. Its fitted proportion of non-target responses at four items is about 0.12 (Fig. 3e, read off the plot)'},
+        {name:'pGuess', label:'Guess rate γ', min:0, max:0.6, step:0.02, default:0.1, from:'assumed: an illustrative value, not the paper\'s. Its proportion of random responses at four items is 16% (Results, p. 7)'},
+        {name:'nTrials',label:'Trials', min:100, max:6000, step:100, default:1500, int:true, from:'assumed: enough trials for a smooth histogram; each of the paper\'s 12 subjects did 150 trials per array size (Methods, p. 2)'},
+      ],
+      source:{ cite:'Bays, P. M., Catalao, R. F. G., & Husain, M. (2009). The precision of visual working memory is set by allocation of a shared resource. Journal of Vision, 9(10):7, 1–11.', doi:'10.1167/9.10.7',
+        equations:[
+          {text:'p(θ̂) = (1 − γ − β)·φσ(θ̂ − θ) + γ·1/(2π) + β·(1/m)·Σᵢ φσ(θ̂ − θ*ᵢ)', ref:'Eq. 2, p. 4'},
+          {text:'θ: the target colour; θ̂: the reported colour; θ*ᵢ: the colours of the m non-target items; γ: the proportion of random responses; β: the probability of misremembering the target location; φσ: the von Mises distribution with mean zero and standard deviation σ', ref:'pp. 3–4'},
+          {text:'p(θ̂) = (1 − γ)·φσ(θ̂ − θ) + γ·1/(2π): the model of Zhang & Luck (2008), which is Eq. 2 with β = 0', ref:'Eq. 1, p. 2'},
+          {text:'P ∝ R^λ, where R = 1/N is the fraction of the resource per item and the precision P is the reciprocal of the circular standard deviation of the error, less the value expected by chance', ref:'Analysis, p. 2'},
+        ],
+        deviations:[
+          'The array is the same on every trial: the non-targets sit at equal spacing around the circle, at 2π·i/N from the target. In the paper every colour is drawn at random on every trial (Methods, p. 2). Its errors measured from the target (Fig. 2a) therefore show non-target responses as an even floor that looks like guessing, and they stand out only when errors are measured from the non-targets (Fig. 2b). Here they stand out as bumps at fixed places.',
+          'Precision is the slider κ, the concentration of the von Mises distribution, and it does not change with N. The paper reports the width as a circular SD σ in degrees, fitted separately for each array size; κ follows from σ = √(−2·ln(I₁(κ)/I₀(κ))). The presets set N, κ, β and γ together, with the paper\'s values averaged over its three sample durations (Fig. 3d–f). The example has no sample duration.',
+          'The Set size → precision panel draws P ∝ N^−0.74. The paper fits this power law but prints no value of λ (p. 2), so 0.74 is not from it. Its precision is also the reciprocal of the SD of all errors, random and non-target responses included, which is not κ.',
+          'β and γ are sliders, so they can add up to more than 1; they are then scaled to add up to 1. With one item there is no non-target, and β is taken as 0.',
+        ] },
+      presets:[
+        {name:'Fig. 3: one item', params:{N:1, kappa:17.8, pSwap:0, pGuess:0.01}, note:'σ ≈ 13.8° read off Fig. 3d; no non-target; 1% random (p. 7)'},
+        {name:'Fig. 3: two items', params:{N:2, kappa:10.8, pSwap:0.03, pGuess:0.05}, note:'σ ≈ 17.9° and β ≈ 0.03 read off Fig. 3d–e; 5% random (p. 7)'},
+        {name:'Fig. 3: four items', params:{N:4, kappa:7.5, pSwap:0.12, pGuess:0.16}, note:'σ ≈ 21.7° and β ≈ 0.12 read off Fig. 3d–e; 16% random (p. 7)'},
+        {name:'Fig. 3: six items', params:{N:6, kappa:5.9, pSwap:0.29, pGuess:0.14}, note:'σ ≈ 24.7° and β ≈ 0.29 read off Fig. 3d–e; 14% random (p. 7)'},
       ],
       simulate:(p,env)=>{ const W=global.CCNLIB.wm, TWO=2*Math.PI, N=Math.round(p.N);
         let pSwap = N<2 ? 0 : p.pSwap, pGuess = p.pGuess, pT = 1 - pSwap - pGuess;

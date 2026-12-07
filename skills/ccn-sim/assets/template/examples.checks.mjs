@@ -108,6 +108,8 @@ export default {
     t.ok(finite && R > 0.15, `reports concentrate toward target (resultant R=${R.toFixed(2)} » ~0 uniform)`);
     let near = 0; for (const e of d.errs) if (Math.abs(e) < 2 * d.sd) near++; const expect = d.pT * 0.954 + d.pGuess * (4 * d.sd / (2 * Math.PI));
     t.ok(Math.abs(near / d.errs.length - expect) < 0.04, `fraction of reports within 2 SD of the target: ${(near / d.errs.length).toFixed(3)} vs ${expect.toFixed(3)} expected from the mixture (tol 0.04)`);
+    const FIG3D = [13.8, 17.9, 21.7, 24.7], DEG = 180 / Math.PI, SD_TOL = 0.2, sds = t.SIM.MODELS.wm.presets.map(P => t.sim('wm', P.params, 'wm-preset').sd * DEG);
+    t.ok(sds.length === FIG3D.length && sds.every((s, i) => Math.abs(s - FIG3D[i]) < SD_TOL), `κ of each preset as a circular SD: ${sds.map(s => s.toFixed(1) + '°').join(', ')} vs ${FIG3D.map(s => s + '°').join(', ')} read off Fig. 3d (tol ${SD_TOL}°)`);
   },
   hopfield(t) {
     const d = t.sim('hopfield', {}, 'hop'), N = d.N;

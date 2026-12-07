@@ -3,6 +3,44 @@
 The plugin version lives in `.claude-plugin/plugin.json` only. Releases before 1.22.0 are described
 in the git history.
 
+## 2.1.4
+
+Patch release: the working-memory example now carries its source. Shipped `simulate()` results
+and drawings are unchanged.
+
+- **Working memory: source, provenance and presets.** The example cites Bays, Catalao & Husain
+  (2009), read from the journal PDF (10 pages). `source.equations` lists Eq. 2 (the
+  three-component mixture, which is what `simulate()` samples), its symbols, Eq. 1 (the
+  two-component model it extends) and the power law of p. 2. Four presets load the paper's fitted
+  values for 1, 2, 4 and 6 items: the proportion of random responses from the text (1%, 5%, 16%,
+  14%, p. 7), and the SD and the proportion of non-target responses read off Fig. 3d–e (13.8°,
+  17.9°, 21.7°, 24.7°; 0, 0.03, 0.12, 0.29). The read-off was made on the page image at 300 dpi;
+  the same method gives 0.012, 0.050, 0.158 and 0.137 for Fig. 3f, against the 1%, 5%, 16% and 14%
+  of the text. The defaults are not the paper's and are tagged `assumed`. A check ties each
+  preset's κ to the SD read off Fig. 3d.
+- **No target, and the report says so.** The fidelity report gives `wm: INCONCLUSIVE`. The numbers
+  the paper states in its text are either the fitted proportions, which are this example's inputs,
+  or statistics of the subjects' data that this example cannot be held to, because its array is the
+  same on every trial while the paper draws new colours on every trial. The 49% fall in precision
+  from one to two items (p. 4) is the case in point: at the presets the example gives about 52% for
+  pooled trials without the paper's chance correction, and about 59% with it (runs of 200 trials).
+- **Stated, not hidden.** The deviations say that the array is fixed, that κ does not change with
+  N, and that the 0.74 of the Set size → precision panel is not from this paper, which prints no
+  exponent.
+- **README GIF.** `docs/pair-wm.gif` now steps through the four presets, read from the example by
+  `tests/shots.mjs`. Before, it used κ = 30·N^−0.74 with the default β and γ at every set size,
+  values that are not the paper's.
+
+- **The gate now prints one warning for the shipped examples**: `wm: no number from the source is
+  checked`. `tests/bare-app.mjs` used to require no warning at all after one example is deleted;
+  it now requires no warning that the full template does not give. J chose this on 2026-12-07 over
+  changing the example, a parameter-recovery target, or presets without a source.
+
+### Known
+
+- A number from the paper could be checked only if the example drew new colours on every trial.
+  That changes `simulate()`, so it changes the baseline; it was not done.
+
 ## 2.1.3
 
 Patch release: the drift-diffusion example now carries its source. Shipped `simulate()` results

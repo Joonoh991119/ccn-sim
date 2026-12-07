@@ -157,7 +157,10 @@ its constants and equations are from the Appendix of Wong & Wang (2006), and its
 attractor's position off Fig. 4B. The drift-diffusion example is the second one: Ratcliff & McKoon
 (2008) print no update equation, so its source lists what the paper states, its defaults are tied
 to the random walks of Fig. 2, and its check uses the numbers the paper gives for the model without
-across-trial variability (75% correct and the halfway RT, manuscript p. 16).
+across-trial variability (75% correct and the halfway RT, manuscript p. 16). The working-memory
+example is the third, and it shows the other outcome: Bays, Catalao & Husain (2009) give its
+equation (Eq. 2) and the fitted values its presets load (Fig. 3d–f), but no number that this
+example's `simulate()` can be measured against, so the fidelity report says `INCONCLUSIVE` for it.
 
 <img src="shots/attractor-source.png" alt="attractor network with the Source and provenance box open" width="70%">
 
