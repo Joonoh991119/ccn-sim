@@ -6,6 +6,8 @@
   function makeRNG(s){ return mulberry32(hashSeed(s)); }
   function gaussian(rng){ let u=rng(); if(u<1e-12)u=1e-12; return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*rng()); }
   const trialRng = (seed,k)=>makeRNG(seed+'#'+k);
+  const finite = v=>typeof v==='number' && Number.isFinite(v);
+  const expectHeld = (e,va,vb)=> e.near!==undefined ? finite(vb) && Math.abs(vb-e.near)<=e.within : finite(va) && finite(vb) && (e.change==='up' ? vb>va : e.change==='down' ? vb<va : Math.abs(vb-va)<=e.within);
   const npdf = (x,mu,s)=>Math.exp(-0.5*((x-mu)/s)*((x-mu)/s))/(s*Math.sqrt(2*Math.PI));
 
   const CHUNK_FRAMES = 60;
@@ -32,5 +34,5 @@
     for(const id of (order || Object.keys(models))){ if(Object.hasOwn(MODELS,id) || !models || !Object.hasOwn(models,id)) continue; MODELS[id]=models[id]; MODEL_ORDER.push(id); }
   }
 
-  global.SIM = { makeRNG, gaussian, hashSeed, trialRng, npdf, runChunks, MODELS, MODEL_ORDER, register };
+  global.SIM = { makeRNG, gaussian, hashSeed, trialRng, npdf, expectHeld, runChunks, MODELS, MODEL_ORDER, register };
 })(typeof window !== 'undefined' ? window : globalThis);

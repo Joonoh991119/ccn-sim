@@ -158,8 +158,9 @@ with their references and a tag on each parameter, and the gate holds the model 
   swept parameter. `theory` is the closed form, shown beside the simulated value.
 - A `question` is answered before the result is shown: the page pins the starting state (the
   defaults, with `from` on top), applies `set` and shows `why`. With `expect`, the gate checks on
-  three seeds that the named metric really goes `up` or `down`, stays the `same` (`within`) or ends
-  `near` a value (`within`), so a wrong answer key fails the gate.
+  eight seeds, the page's default seed first, that the named metric really goes `up` or `down`,
+  stays the `same` (`within`) or ends `near` a value (`within`), so a wrong answer key fails the
+  gate. If the reader's own seed misses the `expect`, the answer says so and names the seed.
 - `when:{rule:1}` on a parameter shows its control only while the control `rule` has that value.
 
 ## Write its check

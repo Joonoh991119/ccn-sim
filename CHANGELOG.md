@@ -3,6 +3,55 @@
 The plugin version lives in `.claude-plugin/plugin.json` only. Releases before 1.22.0 are described
 in the git history.
 
+## 2.2.1
+
+Patch release: a question's answer no longer depends on the reader's luck with the seed.
+
+The review of 2.2.0 reported that two shipped questions could be wrong on the seed the reader has.
+Run on 204 seeds (the page's default, the three gate seeds and 200 others), before this change:
+
+| Question | Failed on | Why |
+|---|---|---|
+| Hopfield 1 (`overlap` near 0 within 0.5 at corruption 0.5) | 10 of 204 | one cue at corruption 0.5 really does land on the target now and then (overlap 1.00 on 4 of the 10) |
+| Kuramoto 1 (`r` near 0.2 within 0.15 at K = 0.5) | 21 of 204 | the final r at K = 0.5 has a median of 0.13 and a 5th percentile of 0.03; the band was centred too high |
+| Attractor 1 (`p1` near 50 within 15 at coherence 0) | 1 of 204 | pool 1 won 35 of about 100 trials on `seed-k4fo`: a three-SD draw of a fair coin |
+
+### For a reader
+
+- **Hopfield: a recall rate.** A new metric, **cues recalled**, is the share of 50 fresh cues with
+  the same corruption that settle on the target itself (its reverse does not count). It is about
+  100% at the default corruption 0.18, 56% (38 to 76) at 0.4, and 0 to 8% at 0.5 over 100 seeds.
+  Question 1 now asks about it: "Rarely: … most cues settle somewhere else", with
+  `expect: recall goes down and ends within 20 of 0`.
+- **Kuramoto: r over the last quarter.** The metric `r` is now the mean of r over the last quarter of
+  the run instead of its last sample. At K = 0.5 it lies between 0.04 and 0.26 on 300 seeds; at the
+  default K = 3, between 0.85 and 0.96. Question 1 expects it within 0.15 of 0.15.
+- **The answer says when this sample misses.** After an answer the page checks the question's
+  `expect` on the reader's own seed. If it does not hold, the answer adds "This sample (seed …) does
+  not show it: pool 1 wins 81 % → 35 %. Change the seed to draw another sample." Attractor question 1
+  is left as it is: about half is the right answer, and on a rare seed the page now says so.
+
+### For an agent writing a model
+
+- The gate runs each `expect` on eight seeds, the page's default seed first (read from
+  `DEFAULT_SEED` in `index.html`), then `question-1` … `question-7`. It was three seeds without the
+  page's default. The gate takes about 3 s longer (8.2 s → 11.4 s here).
+- Eight seeds do not catch an `expect` that fails one time in twenty: the two old questions pass all
+  eight. SKILL.md now says to base `expect` on a metric that does not hang on one sample, and to try
+  a few hundred seeds before shipping a question.
+- The rule for whether an `expect` held is `SIM.expectHeld(e, before, after)` in `engine.js`, used by
+  both the gate and the page.
+
+### Evidence
+
+- After the change, all 18 questions hold on all 204 seeds except attractor question 1 (1 of 204,
+  as above).
+- `simulate()` of the Hopfield example returns one more number (`recall`), so the baseline was
+  captured again as `tests/baseline/v2.2.1.json`; Hopfield is listed as corrected against
+  `v2.2.0.json` and `v1.21.1.json`. No view draws differently.
+- A new smoke check, `question-missed-on-seed`, answers attractor question 1 on `seed-k4fo` and
+  requires the note, and requires no note on the default seed.
+
 ## 2.2.0
 
 Minor release: the page gives numbers to read and questions to answer, a sweep takes the values you

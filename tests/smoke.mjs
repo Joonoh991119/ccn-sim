@@ -412,6 +412,11 @@ else { tag = 'teach'; const q = await newPage(), wait = ms => q.waitForTimeout(m
     && t2.pos === `Question 2 of ${Q0.n}` && t2.why === '' && t2.opts.every(o => !o.off) && /^Right\. /.test(t3.why) && /[?&]q=2\b/.test(qLink) && posLink === t2.pos,
     `a question shows no answer before a choice; a wrong choice says so ("${t1.why.slice(0, 40)}…"), marks the right option, pins the start and sets ${name} = ${got} (${m3[0]}); the next question, answered right, says "${t3.why.slice(0, 6)}"; the link reopens at "${posLink}"`);
 
+  await q.goto('about:blank'); await q.goto(pageUrl(T, '?model=attractor&seed=seed-k4fo')); await wait(800);
+  const a1 = await q.evaluate(() => SIM.MODELS.attractor.questions[0].answer); await q.locator('#tryOpts button').nth(a1).click(); await wait(1500); const tm = await tryState();
+  check('question-missed-on-seed', /^Right\. /.test(tm.why) && /This sample \(seed seed-k4fo\) does not show it: pool 1 wins \d+ % → \d+ %/.test(tm.why) && ![t1.why, t3.why].some(w => w.includes('does not show it')),
+    `on a seed where the result misses the expectation (attractor question 1 on seed-k4fo) the answer says so: "${(tm.why.match(/This sample.*$/) || [''])[0]}"; on the default seed it does not`);
+
   const dir = withFixture('slow.js');
   await r.goto('about:blank'); await r.goto(pageUrl(dir, '?model=slow')); await r.waitForTimeout(300); const off = await r.evaluate(() => document.getElementById('w_gain').hidden);
   await r.locator('#f_count button').nth(2).click(); await r.waitForTimeout(300); const on = await r.evaluate(() => document.getElementById('w_gain').hidden);

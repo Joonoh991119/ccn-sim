@@ -6,7 +6,7 @@ const HERE = new URL('./', import.meta.url);
 const ARGV = process.argv.slice(2);
 const optOf = f => { const i = ARGV.indexOf(f), v = i >= 0 ? ARGV[i + 1] : undefined; return v !== undefined && !v.startsWith('--') ? v : undefined; };
 const FLAGS = ['--report', '--snapshot', '--against'];
-const MAX_REL_TOL = 0.5, STUB_CANVAS = [600, 400], SNAPSHOT_SEED = 'seed-1', CHANGES = ['up', 'down', 'same'], QUESTION_SEEDS = ['question-1', 'question-2', 'question-3'], MAX_DIGITS = 8;
+const MAX_REL_TOL = 0.5, STUB_CANVAS = [600, 400], SNAPSHOT_SEED = 'seed-1', CHANGES = ['up', 'down', 'same'], QUESTION_SEEDS = Array.from({ length: 7 }, (_, i) => 'question-' + (i + 1)), PAGE_SEED_FALLBACK = 'ccn-sim', MAX_DIGITS = 8;
 const PROVENANCE = ['paper', 'assumed', 'inferred'];
 let fails = 0, warns = 0;
 const WARNINGS = [];
@@ -44,6 +44,7 @@ globalThis.document = { createElement: () => mkCanvas(1, 1) };
 console.log('\n=== ccn-sim gate ===\n');
 if (!fs.existsSync(new URL('index.html', HERE))) fatal('index.html not found next to validate.mjs');
 const html = fs.readFileSync(new URL('index.html', HERE), 'utf8');
+const ASK_SEEDS = [(html.match(/\bDEFAULT_SEED\s*=\s*'([^']*)'/) || [])[1] || PAGE_SEED_FALLBACK, ...QUESTION_SEEDS];
 const tags = pageScripts(html);
 const scripts = tags.filter(t => t.src).map(t => t.src), inline = tags.filter(t => !t.src).map(t => t.body);
 const sources = {};
@@ -317,15 +318,15 @@ for (const id of usable) {
 }
 
 { const asked = usable.filter(id => (SIM.MODELS[id].metrics || []).length || (SIM.MODELS[id].questions || []).length);
-  if (asked.length) console.log(`\n--- metrics and questions (each metric has a value at the defaults; the change each question expects holds on ${QUESTION_SEEDS.length} seeds) ---`);
+  if (asked.length) console.log(`\n--- metrics and questions (each metric has a value at the defaults; the change each question expects holds on ${ASK_SEEDS.length} seeds, the page's default seed '${ASK_SEEDS[0]}' first) ---`);
   for (const id of asked) {
     const m = SIM.MODELS[id], base = def(id), bad = [], ms = m.metrics || [], qs = m.questions || [], run = (p, seed) => m.simulate({ ...p }, env(seed, p)); let checked = 0;
     try { const d = run(base, 'metrics-' + id); for (const M of ms) { const v = M.value(d, base); if (!isNum(v)) bad.push(`metric '${M.key}' has no value at the defaults (${v})`); } } catch (e) { bad.push('metrics at the defaults: ' + e.message); }
     qs.forEach((Qn, i) => { const ex = expectsOf(Qn), start = { ...base, ...(Qn.from || {}) }, end = { ...start, ...Qn.set };
       if (!ex.length) { warn(`${id}: question ${i + 1} has no expect, so the gate cannot tell whether its answer is right — add expect: { metric, change: 'up' | 'down' | 'same' } or { metric, near, within }`); return; }
       checked++;
-      for (const seed of QUESTION_SEEDS) { try { const a = run(start, seed), b = run(end, seed);
-        for (const e of ex) { const M = ms.find(q => q.key === e.metric), va = M.value(a, start), vb = M.value(b, end), near = e.near !== undefined, held = near ? (isNum(vb) && Math.abs(vb - e.near) <= e.within) : isNum(va) && isNum(vb) && (e.change === 'up' ? vb > va : e.change === 'down' ? vb < va : Math.abs(vb - va) <= e.within);
+      for (const seed of ASK_SEEDS) { try { const a = run(start, seed), b = run(end, seed);
+        for (const e of ex) { const M = ms.find(q => q.key === e.metric), va = M.value(a, start), vb = M.value(b, end), near = e.near !== undefined, held = SIM.expectHeld(e, va, vb);
           if (!held) bad.push(`question ${i + 1}: '${e.metric}' should ${near ? 'end within ' + e.within + ' of ' + e.near : 'go ' + e.change} but went ${va} → ${vb} (seed ${seed})`); } }
         catch (e) { bad.push(`question ${i + 1}: ${e.message}`); } } });
     if (bad.length) BROKEN.add(id);
