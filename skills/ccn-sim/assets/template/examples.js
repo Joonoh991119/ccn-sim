@@ -288,11 +288,30 @@
       blurb:'A pure evidence accumulator — the atom of decision models. Each timestep adds a fixed DRIFT (the signal) plus a random NOISE kick; repeat the atom and evidence random-walks to a bound (+z correct / −z error). Use the lens switch (top) to zoom: one update → one trial → the whole distribution.',
       note:'Step: x′ = x + A·dt + c·√dt·ξ — signal vs noise made explicit. Trial: that atom repeated until a bound is hit = one choice and its RT. Simulation: thousands of trials → the choice proportions and RT histogram the model predicts (what you compare to data). Larger A → faster & more accurate; larger z → slower & more accurate; larger c → noisier.',
       params:[
-        {name:'A', label:'Drift A (signal)', min:0, max:3, step:0.01, default:1},
-        {name:'c', label:'Noise c', min:0.1, max:2, step:0.01, default:1},
-        {name:'z', label:'Boundary z', min:0.2, max:2.5, step:0.01, default:1},
-        {name:'dt',label:'dt', min:0.002, max:0.03, step:0.001, default:0.01, unit:'s'},
-        {name:'nTrials', label:'Trials', min:100, max:8000, step:100, default:2000, int:true},
+        {name:'A', label:'Drift A (signal)', min:0, max:3, step:0.01, default:1, from:'inferred: Fig. 2, middle panel (manuscript p. 32): a step toward the upper boundary with probability p = .55 moves 2p − 1 = 0.1 step per step on average; with this app\'s scale of 0.1 evidence unit and 0.01 s per step that is A = 1'},
+        {name:'c', label:'Noise c', min:0.1, max:2, step:0.01, default:1, from:'inferred: Fig. 2 (manuscript p. 32): random-walk steps of ±1 spread by about one step per step; at 0.1 evidence unit and 0.01 s per step that is c ≈ 1. The paper calls this noise s a scaling parameter (manuscript p. 3)'},
+        {name:'z', label:'Boundary z', min:0.2, max:2.5, step:0.01, default:1, from:'inferred: Fig. 2 (manuscript p. 32): boundaries at 0 and a = 20 steps with the start at a/2, so each boundary is 10 steps = 1 evidence unit from the start'},
+        {name:'dt',label:'dt', min:0.002, max:0.03, step:0.001, default:0.01, unit:'s', from:'assumed: the integration step; one step of the paper\'s random walk is taken as 0.01 s'},
+        {name:'nTrials', label:'Trials', min:100, max:8000, step:100, default:2000, int:true, from:'assumed: enough trials for a smooth histogram; the paper\'s Fig. 2 draws 20 walks per panel'},
+      ],
+      source:{ cite:'Ratcliff, R., & McKoon, G. (2008). The diffusion decision model: Theory and data for two-choice decision tasks. Neural Computation, 20(4), 873–922. Page numbers here are those of the author manuscript, PMC2474742.', doi:'10.1162/neco.2008.12-06-420',
+        equations:[
+          {text:'in words: a noisy process accumulates information over time from a starting point z toward one of two boundaries, a and 0, at drift rate v, with within-trial variability s', ref:'Section 2 and Fig. 1, manuscript pp. 3 and 31'},
+          {text:'random-walk approximation: each step goes toward the upper boundary with probability p; a = 20 or 12, z = a/2, p = .6 or .55', ref:'Section 2.1 and Fig. 2, manuscript pp. 4 and 32'},
+          {text:'with no variability across trials and the start halfway between the boundaries: 75% correct at coherence 0.55/(k·a′), where drift rate = k·coherence and a′ = a/s', ref:'Section 5, manuscript p. 16'},
+          {text:'the halfway point between floor and ceiling RT is at coherence 1.92/(k·a′)', ref:'Section 5, manuscript p. 16'},
+        ],
+        deviations:[
+          'The paper prints no update equation: it states the process in words and draws it as a random walk. x′ = x + A·dt + c·√dt·ξ is the usual Euler step for that process, and the finite dt makes accuracy a little higher than the continuous process gives.',
+          'Evidence is measured from the starting point, so the boundaries are +z and −z and this z is the distance from the start to a boundary: the paper\'s a/2 with an unbiased start. The 0.55 and 1.92 of p. 16 hold with a′ taken as that distance over the noise.',
+          'This is the simplified diffusion model the paper describes on p. 16 (that of Palmer et al., 2005): no across-trial variability in drift rate (η), starting point (sz) or nondecision time (st), no nondecision time Ter, and no starting-point bias. Correct and error RTs are therefore equal in distribution, and RT here is decision time only.',
+          'The parameters of Tables 1 and 2 are not offered as presets, because the fits include η, sz, st and Ter, which this model does not have.',
+        ] },
+      presets:[
+        {name:'Fig. 2 top: p = .6, a = 20', params:{A:2, c:1, z:1, dt:0.01}, note:'high drift rate, wide bounds'},
+        {name:'Fig. 2 middle: p = .55, a = 20', params:{A:1, c:1, z:1, dt:0.01}, note:'low drift rate, wide bounds'},
+        {name:'Fig. 2 bottom: p = .55, a = 12', params:{A:1, c:1, z:0.6, dt:0.01}, note:'low drift rate, narrow bounds: faster, more errors'},
+        {name:'75% correct point', params:{A:0.55, c:1, z:1, dt:0.002}, note:'p. 16: drift × bound ÷ noise² = 0.55'},
       ],
       simulate:(p, env)=>{ const n=Math.round(p.nTrials), out=new Int8Array(n), rt=new Float64Array(n), ms=Math.round(20/p.dt);
         for(let k=0;k<n;k++){ const rng=trialRng(env.seed,k); let x=0,t=0,st=0,o=0; while(st<ms){ x+=p.A*p.dt+p.c*Math.sqrt(p.dt)*gaussian(rng); t+=p.dt; st++; if(x>=p.z){o=1;break;} if(x<=-p.z){o=2;break;} } out[k]=o; rt[k]=t; }

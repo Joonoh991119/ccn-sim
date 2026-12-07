@@ -154,7 +154,10 @@ under "Source and provenance". The gate then requires a check, and `t.target` co
 paper reports with the simulator. `node validate.mjs --report` writes `FIDELITY.md` with a status
 per model (`VERIFIED`, `NOT VERIFIED`, `INCONCLUSIVE`). The attractor example is the worked case:
 its constants and equations are from the Appendix of Wong & Wang (2006), and its check reads the
-attractor's position off Fig. 4B.
+attractor's position off Fig. 4B. The drift-diffusion example is the second one: Ratcliff & McKoon
+(2008) print no update equation, so its source lists what the paper states, its defaults are tied
+to the random walks of Fig. 2, and its check uses the numbers the paper gives for the model without
+across-trial variability (75% correct and the halfway RT, manuscript p. 16).
 
 <img src="shots/attractor-source.png" alt="attractor network with the Source and provenance box open" width="70%">
 

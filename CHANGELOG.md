@@ -3,6 +3,34 @@
 The plugin version lives in `.claude-plugin/plugin.json` only. Releases before 1.22.0 are described
 in the git history.
 
+## 2.1.3
+
+Patch release: the drift-diffusion example now carries its source. Shipped `simulate()` results
+and drawings are unchanged.
+
+- **Drift-diffusion: source, provenance, presets and targets.** The example cites Ratcliff &
+  McKoon (2008), read from the author manuscript (PMC2474742), whose page numbers the references
+  use. The paper prints no update equation, so `source.equations` lists what it states: the
+  process in words, the random walks of Fig. 2, and the two relations of p. 16 for the model with
+  no across-trial variability. Each default is tied to Fig. 2 (its middle panel, p = .55 and
+  a = 20, is A = 1, c = 1, z = 1 at 0.1 evidence unit and 0.01 s per step) and tagged `inferred`
+  or `assumed`. Four presets: the three panels of Fig. 2 and the 75% correct point.
+- **Three numbers from the paper are measured on `simulate()`.** Proportion correct where
+  drift × bound ÷ noise² = 0.55: paper 0.75, simulator 0.7555. Mean error RT over mean correct RT
+  with one drift rate and the start halfway: paper 1, simulator 1.016. Mean decision time where
+  drift × bound ÷ noise² = 1.92 as a fraction of the zero-drift mean: paper 0.5, simulator 0.486.
+  The fidelity report says `VERIFIED` for the model, with the five parameters and four deviations
+  listed as open for a person.
+- **Stated, not hidden.** The example is the simplified model: no η, sz, st, Ter or start bias, so
+  the fits of Tables 1 and 2 are not offered as presets. The paper's "about 4:1" and "about 2:1"
+  for the change of the .9 and .1 quantiles (p. 4) are not targets: they are given as typical, with
+  no condition, and at Fig. 2's own values this model gives about 14:1 (drift) and 6:1 (boundary).
+
+### Known
+
+- The working-memory example still has no source. Bays, Catalao & Husain (2009) could be read only
+  as web text, without the pages or Fig. 3d–f, which hold the fitted values per set size.
+
 ## 2.1.2
 
 Patch release: the README and the guide show the 2.1 page, one drawing fix, and the evals were run.

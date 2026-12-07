@@ -20,6 +20,12 @@ export default {
     const r = ref(p.A, p.z, p.c, p.dt);
     t.ok(t.rel(s.ER, r.ER) < 0.04, `ER vs the discretisation-corrected closed form: ${(100 * s.ER).toFixed(2)}% vs ${(100 * r.ER).toFixed(2)}% (tol 4%)`);
     t.ok(t.rel(s.DT, r.DT) < 0.04, `mean decision time vs the corrected closed form: ${s.DT.toFixed(4)} vs ${r.DT.toFixed(4)} s (tol 4%)`);
+    const FINE = 0.002, mean = (d, which) => { let sum = 0, n = 0; for (let k = 0; k < d.n; k++) if (d.out[k] === which) { sum += d.rt[k]; n++; } return sum / n; };
+    const quarter = t.sim('ddm', { A: 0.55, c: 1, z: 1, dt: FINE, nTrials: 40000 }, 'ddm-75'), q = tally(quarter);
+    t.target('proportion correct where drift × bound ÷ noise² = 0.55', 0.75, 1 - q.ER, 0.02, 'Section 5, manuscript p. 16: 75% correct at coherence 0.55/(k·a′)');
+    t.target('mean error RT ÷ mean correct RT, one drift rate, start halfway', 1, mean(quarter, 2) / mean(quarter, 1), 0.03, 'Fig. 4 caption, manuscript p. 34, and p. 16: correct and error responses have equal RTs');
+    const half = tally(t.sim('ddm', { A: 1.92, c: 1, z: 1, dt: FINE, nTrials: 20000 }, 'ddm-half')), ceiling = tally(t.sim('ddm', { A: 0, c: 1, z: 1, dt: FINE, nTrials: 20000 }, 'ddm-zero'));
+    t.target('mean decision time where drift × bound ÷ noise² = 1.92, as a fraction of the zero-drift mean', 0.5, half.DT / ceiling.DT, 0.03, 'Section 5, manuscript p. 16: halfway between floor and ceiling RT at coherence 1.92/(k·a′)');
     for (const [A, z, c] of [[0.5, 1.5, 1], [2, 0.8, 1.5]]) { const e = tally(t.sim('ddm', { ...p, A, z, c }, 'ddm2' + A)), q = ref(A, z, c, p.dt);
       t.ok(t.rel(e.ER, q.ER) < 0.06 && t.rel(e.DT, q.DT) < 0.04, `second operating point A=${A} z=${z} c=${c}: ER off by ${(100 * t.rel(e.ER, q.ER)).toFixed(1)}%, DT off by ${(100 * t.rel(e.DT, q.DT)).toFixed(1)}%`); }
   },
