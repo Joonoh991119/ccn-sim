@@ -17,12 +17,23 @@ must depend only on its arguments.
   `{px,py,pw,ph,x,y}`. `g.clip()/g.unclip()` — clip to the frame.
 - `g.line(pts,{color,width,dash})` — polyline of `[x,y]`.
 - `g.band(pts,{color,base})` — filled area between the curve and `base` (default y-min).
-- `g.points(pts,{color,r})`, `g.marker(x,y,{color,stroke,r,label})`.
+- `g.points(pts,{color,r})`, `g.marker(x,y,{color,stroke,r,label,labelColor})` (the label takes the fill colour unless `labelColor` is given: a hollow marker needs it).
 - `g.vline(x,{color,dash,label})`, `g.hline(y,{color,dash,label})`. A `vline` label sits above the
   frame; where the frame's `title` already is, it is drawn just inside the top of the frame instead.
 - `g.arrow(x0,y0,x1,y1,{color,width,head,label})` — arrow in data coords with a head + centred label;
   the building block for a **step-level view** (state, +contribution, +contribution, new state).
-- `g.bars(hist,{dir:'up'|'down', baseY, color, max, height})` — `hist` from `Plot.histify`.
+- `g.bars(hist,{dir:'up'|'down', baseY, color, max, height})` — `hist` from `Plot.histify`. The bars
+  are scaled to the tallest bin (or `max`) so that it fills 96% of the room above `baseY`; they are
+  **not** in the frame's y units. To draw a count in data units (a bar chart over categories, an
+  outline over a histogram) use `g.band([[x0,v],[x1,v]],{base:0})`.
+- `g.contour(nx,ny,(i,j)=>value,{level,color,width,dash,x,y,cells})` — the line where a field on an
+  `nx × ny` grid crosses `level` (default 0): a nullcline, a decision boundary, an iso-probability
+  line. The grid spans the frame, node `(0,0)` at its lower left, unless `x`/`y` give another range.
+- `g.field(nx,ny,(i,j)=>[dx,dy],{unit,color,width,x,y,cells})` — an arrow per grid node in the
+  direction `[dx,dy]` (data units per unit time on each axis), its length proportional to the
+  speed, or all the same length with `unit:true`. The flow of a two-variable system.
+- `g.grid(nx,ny,{x,y,cells})` → `{x(i), y(j), dx, dy}`, the data position of grid node `i, j`
+  (`cells:true` for cell centres, to line up with `g.heat`).
 - `g.heat(nx,ny,(i,j)=>value, (value)=>[r,g,b])` — fills the frame with a colour map (the value
   can be raw, e.g. Hz, if your cmap maps it; return a background colour for "not yet" cells).
   Pass `frame({…,cbar:true})` and `g.colorbar(...)` so the scale fits; pass `{smooth:false}` for discrete/tiled maps.
@@ -35,7 +46,8 @@ must depend only on its arguments.
 - `g.raster(rows,{color,width})` — `rows[i]` = array of event x-positions → lane of ticks.
 - `g.text(x,y,str,{color,size,font,align})`, `g.legend([{label,color}],{x,y} | {corner:'tl'|'tr'|'bl'|'br'})`
   (translucent panel; height auto-clamps to the frame; `corner` anchors it to a frame corner so you can
-  keep it **off the data**), `g.note(str)` (centred placeholder).
+  keep it **off the data**; an item with `line:true` or `dash:[…]` is drawn as a line sample and one
+  with `marker:true` as a dot, so the legend matches what it names), `g.note(str)` (centred placeholder).
 - `g.flow(stages, active, {y,h,pad,gap,caption})` — a **process pipeline** strip (PIXEL space,
   needs no `frame`): ordered stage boxes with arrows, the `active` one highlighted, earlier
   ones marked done; `stages[active].about` renders as a caption. Pass `ui.stages, ui.stage`.
@@ -53,8 +65,13 @@ must depend only on its arguments.
   `series[]`, `TH.rgb.<name>` as `[r,g,b]` (for colour maps), and `TH.rgba(name, alpha)`. Use these instead of
   colour literals so a palette change is one edit. `Plot.FONT_SCALE` holds the text-size range.
 
-Theme is light/eye-friendly and DPR-correct already. Extend `plot.js` (a violin, a
-contour, a vector field) rather than working around it.
+Theme is light/eye-friendly and DPR-correct already. Extend `plot.js` (a violin, a streamline)
+rather than working around it.
+
+**What hover reads.** The page reads values back from what a view drew: the cursor's x and y in the
+frame's units, the cell value under the cursor for `g.heat`, and the count of the bin under the
+cursor for `g.bars`. A number the reader must compare across runs belongs in a `metric`, not in
+hover.
 
 **Text size.** Fonts, frame margins and label offsets all scale with `window.__plotFontScale`
 (the toolbox's "Text size" control), so larger text keeps its own space instead of overlapping the
@@ -74,14 +91,34 @@ largest sizes.
   *idea* in one short caption; leave the details to the model's `note`/README.
 - **Number the panels** (`①②③…` in the title) and reference them by number in `blurb`/`note`, so the
   prose and the figures line up.
-- **Accuracy / probability:** draw a **ceiling (1.0)** line and a **chance** line (1/nAlt), and **clamp**
-  the plotted value to `[chance, 1]` — below chance is sampling noise, not signal. If a condition
-  saturates at ceiling, say so in the title and point to the panel that carries the effect.
+- **Accuracy / probability:** draw a **ceiling (1.0)** line and a **chance** line (1/nAlt), and plot
+  the value the model gave. A point below chance is sampling noise and reads as that against the
+  line; do not move it. If a condition saturates at ceiling, say so in the title and point to the
+  panel that carries the effect.
+- **A title states what this run shows.** Build it from the data (`d.win ? 'pool 1 wins' : 'no
+  winner'`); a fixed sentence such as "one pool wins" stays on screen when the sliders make it false.
 - **Legends off the data:** `g.legend(..,{corner})`; pick the empty corner (rising ramps → `'tl'`).
 - **Heavy screens:** return `{loading:true}` and fill via `SIM.runChunks` (loading overlay + progressive
   redraw + supersede-guard); views draw a placeholder until the data arrives. See `gui-qc.md`.
 
 ## Recipes
+
+### Phase plane (a two-variable system: nullclines, flow, fixed points, one trajectory)
+```js
+// simulate(): f(a, b) => [da/dt, db/dt] with the noise left out
+const box=[0,1], P=CCNLIB.plane.scan(f, box, box, 41), fixed=CCNLIB.plane.fixedPoints(f, box, box);
+// → P = { n, dx, dy, speed, max } (row j, column i at j·n + i); fixed = [{x, y, kind}], kind 'stable' | 'saddle' | 'unstable'
+// draw(): one arrow per cell of a 10 × 10 grid (cells:true keeps them inside the frame), the two nullclines, the path, the fixed points
+g.frame({x:box, y:box, xlabel:'S₁', ylabel:'S₂', title:`${fixed.filter(q=>q.kind==='stable').length} stable states`});
+g.field(10, 10, (i,j)=>{ const q=(4*j+2)*P.n+(4*i+2); return [P.dx[q], P.dy[q]]; }, {cells:true, unit:true, color:TH.rgba('shade',.38)});
+g.contour(P.n, P.n, (i,j)=>P.dx[j*P.n+i], {color:TH.pos, width:2});
+g.contour(P.n, P.n, (i,j)=>P.dy[j*P.n+i], {color:TH.neg, width:2});
+g.line(path, {color:TH.ink});
+for(const q of fixed) g.marker(q.x, q.y, q.kind==='stable' ? {color:TH.ink, stroke:TH.surface, r:6, label:'stable'} : {color:TH.surface, stroke:TH.ink, r:5, label:q.kind, labelColor:TH.ink});
+g.legend([{label:'S1 stands still', color:TH.pos, line:true}, {label:'S2 stands still', color:TH.neg, line:true}], {corner:'tr'});
+```
+The attractor example's Landscape lens is this recipe. Count the stable fixed points in a `metric`
+and a sweep of the coupling shows the bifurcation as a step from one to two.
 
 ### Distributions & inference (Bayesian / ideal observer)
 ```js

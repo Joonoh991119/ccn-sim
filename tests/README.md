@@ -12,7 +12,7 @@ node tests/run.mjs --browser    # ... plus the headless-Chrome smoke test
 | File | What it proves | Needs |
 |---|---|---|
 | `baseline.mjs` | The 21 shipped examples behave as they did at v1.21.1: same parameter ids, ranges and defaults; the same numbers out of `simulate()` at defaults and at every control's min and max; the same drawing through the real `plot.js` (draws are recorded at default parameters only, at the start and end of the playhead; a drawing error that only shows away from the defaults is not caught here). | Node |
-| `mutations.mjs` | The gate bites: 54 deliberate wrong-math or broken-app edits, each of which some layer must catch. | Node |
+| `mutations.mjs` | The gate bites: 62 deliberate wrong-math or broken-app edits, each of which some layer must catch. | Node |
 | `bare-app.mjs` | The template works without its examples: with none it fails clearly (gate) and shows an empty state (page); the minimal model and check in the template README are real code; deleting one example leaves the gate green; a model of yours with an example's id hides that example and its check with a warning; `env.params` reaches `simulate()` in the gate as on the page; a throw for one seed only, and two `#model-lens` links that collide, fail the gate; `bundle()` inlines an unquoted `<script src=…>` and `bundleProblems()` reports a relative CSS `url()`. | Node (+ Playwright with `--pw`) |
 | `docs-check.mjs` | The docs say what the code is: model and family counts equal the registry and the modelbook INDEX; every CCNLIB block and function named exists; every path named in the skill, command and agent files exists; vendored files use `${CLAUDE_PLUGIN_ROOT}` and the literal `ccn-sim:` only in the two command names; description lengths; one plugin version field. | Node |
 | `smoke.mjs` | The page works in a real browser from `file://`: every model and lens paints, no console or page error, no network request, plus accessibility (axe), phone width, and toolbox behaviour. | Playwright |
@@ -52,8 +52,9 @@ Rules:
 
 ## The mutation probe
 
-`node tests/mutations.mjs` copies the template 54 times, applies one wrong edit to each copy
-(a reliability weight inverted, a drift 10% low, a leak term removed, a default changed, a script
+`node tests/mutations.mjs` copies the template 62 times, applies one wrong edit to each copy
+(a reliability weight inverted, a drift 10% low, a leak term removed, a default changed, a question
+whose expected change is false, a metric that reads a missing field, two presets with one state, a script
 that no longer parses, a bundler that stops escaping a closing script tag, ...) and runs the layers in order: the gate, then the baseline, then (with
 `--pw <dir>`) the browser smoke. Thresholds live at the top of the file. Raise them when the gate
 gets stronger; do not lower them to make a run pass. A mutation whose find-string no longer matches
@@ -91,7 +92,7 @@ With `--template <dir>` it tests another copy. Checks that need a shipped exampl
 query and Copy link round trip, `lif` for the legacy query link) or a model of a given shape are
 printed as `SKIP <check> (needs ...)` and counted in the final line, so a short run is visibly short.
 
-What it checks, on every model and lens (60 screens for the shipped template):
+What it checks, on every model and lens (61 screens for the shipped template):
 
 - each screen paints, by click navigation and by link, at the largest text size; no console error,
   no page error, no request that is not `file://`;
@@ -109,6 +110,15 @@ What it checks, on every model and lens (60 screens for the shipped template):
   per task; the task that turns sweep on makes no second run when that would pass 50 ms; a second
   slider move starts no run until the new values are simulated; a slider move redraws on the
   canvases already there; an `enum` link by index and by label when the labels are digits;
+- **metrics**: the strip above the views, `pinned → now` beside a pinned result, the metrics in the
+  saved file, and the readouts growing with the text size;
+- **sweep values**: seven values and at most four panes for a model with metrics, a typed list, a
+  typed `from:step:to` range, "even", a switch swept by link, and a hover that reads a chart point
+  or a histogram bar;
+- **links**: a pinned result and a sweep with its values survive **Copy link** into a new page;
+- **Predict, then check**: no answer before a choice, the right option marked after it, the start
+  pinned and the change applied, the next question, and the question kept by the link;
+- a control with `when` (fixture) appears only while its condition holds;
 - **Pin**: on every screen the canvas count doubles (one reference per view), all painted, and unpin
   restores it; after a parameter change the reference is unchanged, pixel for pixel, and the line
   names the change (the reference is first redrawn until two readings agree, because Chrome draws a

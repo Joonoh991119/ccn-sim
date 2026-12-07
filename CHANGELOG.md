@@ -3,6 +3,131 @@
 The plugin version lives in `.claude-plugin/plugin.json` only. Releases before 1.22.0 are described
 in the git history.
 
+## 2.2.0
+
+Minor release: the page gives numbers to read and questions to answer, a sweep takes the values you
+choose, a link carries the whole screen, and a model can be varied in a session by editing its one
+entry. The changes follow a survey of 27 existing tools and three trial uses by subagents (a
+learner, a teaching assistant preparing a lesson, and an agent adding variations to a model). One
+shipped example, the attractor network, changes its numbers; the reason is below.
+
+### For a reader
+
+- **Metrics.** A model declares the numbers it is read by: `metrics:[{key, label, unit, digits,
+  about, value:(data, params), theory:(params)}]`. They stand in a strip above the views, with the
+  closed-form value beside the simulated one where `theory` is given. With a pinned result each
+  reads `pinned → now`. **Save data** writes them. Eight examples declare metrics (drift-diffusion,
+  integrate vs one sample, attractor network, working memory, LIF, SIR, Hopfield, Kuramoto).
+- **A metric against a swept parameter.** With a sweep on, each metric is drawn against the swept
+  control, seven points by default, with the theory as a dashed curve. Sweeping coherence in the
+  attractor network gives its psychometric and chronometric curves. Hovering a point reads it.
+- **Sweep values are yours.** Type a list (`0.6, 1, 1.6`) or a range (`0:0.25:2`), two to twelve
+  values; "even" goes back to evenly spaced values and "preset values" takes them from the presets.
+  A choice or a switch can be swept too. The views show at most four of the values.
+- **Predict, then check.** A model declares `questions:[{ask, options, answer, set, why, expect}]`.
+  The page shows no answer until the reader picks one; it then pins the starting state, applies
+  `set`, marks the right option and gives the reason. Eight examples carry 18 questions.
+- **A link is the whole screen.** Copy link now also writes a pinned result (`pin=1`, `pin.<name>=`,
+  `pin.seed=`), a sweep with its values (`sweep=`, `sv=`), a finished run (`still=1`) and the open
+  question (`q=`). In the lesson a subagent prepared, 7 of 13 screens did not come back from their
+  link before this.
+- **Hover reads more**: the count of a histogram bar and the value of a heatmap cell.
+- **Text size** now also scales the pane tags, the pin and sweep lines, the metric strip and the
+  hover and playhead readouts. The rail keeps its size.
+- **Presets are whole states.** A preset is the defaults with its `params` on top, so the same
+  preset always gives the same screen, and it is lit only in exactly that state. Its note is shown
+  under the chips. Before, a preset changed only the values it named, so its result depended on
+  what was on screen before.
+- **Autoplay** now takes about ten seconds for any playhead length, until the speed slider is used.
+- **Titles that stay true.** The attractor and Hopfield views no longer state a fixed conclusion in
+  the title: the title is computed from the state shown (for example "one stable state: there is no
+  choice between two" at J_c = 0).
+
+### For a session that changes a model
+
+- **`when` on a parameter**: `when:{rule:1}` shows a control only while another control has that
+  value, so a model option can be an `enum` or `bool` on the same entry with its own controls.
+- **Phase plane.** `g.field` (arrows), `g.contour` (a level line of a grid, such as a nullcline)
+  and `g.grid`, with `CCNLIB.plane.scan` and `CCNLIB.plane.fixedPoints` (Newton from a grid of
+  starts, stability from the numerical Jacobian). Legends can show a line, a dashed line or a
+  marker. `g.marker` takes `labelColor`.
+- **The skill says how to vary a model**: `SKILL.md` has a "Variations" section (a number asked for
+  is a metric, an option is an enum with `when`, options side by side are a sweep, a new plane is
+  a grid drawn with the three helpers) and a "What fits, and what does not" section. The contract
+  block now lists `metrics`, `questions`, `presets`, `source`, `from` and `when`.
+- **`t.metric(id, key, params, seed)`** in a check returns the number the page shows.
+
+### The gate
+
+- Each metric must give a number (or `null`) at the defaults, at both ends of every control and at
+  every preset; its `theory` likewise.
+- Each question's `expect` (`up`, `down`, `same` within a tolerance, or `near` a value) is run on
+  three seeds and must hold on all of them; a question without `expect` is a warning. All 18
+  shipped questions are checked.
+- Two presets that give the same state fail; a `when` that names a missing control or value fails.
+- Extremes of a control with `when` are run with its condition met.
+- `allFinite` now reads whole arrays; it used to stop after a fixed number of elements.
+- The drift-diffusion check now also ties the two metrics and their `theory` to the closed forms it
+  already used.
+
+### The attractor example gives different numbers (a correction)
+
+`simulate()` of the attractor network changed, so the baseline was captured again as
+`tests/baseline/v2.2.0.json`; the other 20 examples give the numbers they gave at v1.21.1.
+
+- **What was wrong.** A trial was called decided the first time either pool's *instantaneous* rate,
+  which includes the noise, reached 15 Hz, and the pool that was higher at that instant was named
+  the winner. Over 200 seeds at the defaults that rule named the pool that did not end high in 30
+  trials and gave a mean time of 0.208 s; at σ = 0.05 the mean was 0.009 s, the first samples of
+  the trial. The learner subagent saw "decided, pool 1" on a trial that pool 2 won.
+- **What it does now.** The decision is read from the rate the gating variables imply without the
+  noise term. A pool wins a trial when it ends at or above 15 Hz while the other ends below; the
+  decision time is when the winner first reached 15 Hz. This rule is not the paper's and is listed
+  under the example's deviations.
+- **A hundred trials.** `simulate()` now runs 100 trials (`trialRng(seed, n)`; trial 0 is the one
+  drawn), so the page can show how often each pool wins and when: at the defaults pool 1 wins 88%
+  of the decided trials, the mean decision time is 0.484 s and 96% of trials have a winner. A new
+  **Trials** lens shows the two counts and the decision-time histogram.
+- **Landscape lens.** It was a heatmap of flow speed. It is now the state plane: unit arrows, the
+  two nullclines, the fixed points marked stable or saddle, and the trial's path. The paper's Fig.
+  4B has S2 on the horizontal axis; this view has S1 there.
+
+### Also changed
+
+- Integrate vs one sample: the note said the reward rate is non-monotonic in z. At the defaults it
+  falls over the whole slider (its peak is near z = 0.1, below the range); the note now says so.
+- Working memory: the Set size → precision panel is titled "drawn, not simulated: P ∝ N^-0.74".
+- Drift-diffusion: before any trial has reached a bound the histogram says so; it used to read
+  "0 trials, error 0.0%".
+- A missing metric value reads `n/a`.
+
+### Tests
+
+- `tests/smoke.mjs`: ten new checks (metric strip, pinned and swept links, typed sweep values, a
+  swept switch, hover on a chart point and a histogram bar, the question box, `when`, readouts at
+  a larger text size). 52 checks pass on 61 screens.
+- `tests/mutations.mjs`: 62 deliberate errors (8 new: a false `expect`, a metric that reads a
+  missing field, a share that counts the other pool, a wrong `theory`, two presets with one state,
+  a `when` on a missing control, saddles never found, one trial instead of a hundred).
+- `docs/shots/` and the three pair GIFs were regenerated; `ddm-metrics.png` and `ddm-question.png`
+  are new.
+
+### Known and not done
+
+- Metrics and questions are declared for 8 of the 21 examples.
+- A question is multiple choice with one change. There are no numeric answers with a tolerance, no
+  sequence of screens as one lesson, and no hidden controls.
+- A hosted page (a single bundled file) keeps only the `#model-lens` part of a link.
+- A model option is a parameter of the same entry; there is no `variants` or `extends` field.
+- `g.bars` draws a histogram to 96% of the frame, not in data units; `plotting.md` says how to
+  place a curve on it.
+- `--against` compares a digest of everything `simulate()` returns, so a new field in the result
+  reads as a change.
+- A point of a sweep chart cannot be clicked to load its value.
+- The agent cannot see the page; it works from a copied link and a screenshot.
+- The survey's strongest source for predict-then-reveal (Kim, Reinecke & Hullman 2017) was read
+  as an abstract only.
+
 ## 2.1.4
 
 Patch release: the working-memory example now carries its source. Shipped `simulate()` results

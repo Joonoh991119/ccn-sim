@@ -13,7 +13,7 @@ export default {
   },
   ddm(t) {
     const tally = d => { let cor = 0, err = 0, st = 0; for (let k = 0; k < d.n; k++) { if (d.out[k] === 1) cor++; else if (d.out[k] === 2) err++; if (d.out[k]) st += d.rt[k]; } return { ER: err / (cor + err), DT: st / (cor + err) }; };
-    const p = { ...t.def('ddm'), dt: 0.005, nTrials: 40000 }, s = tally(t.sim('ddm', p, 'ddm'));
+    const p = { ...t.def('ddm'), dt: 0.005, nTrials: 40000 }, run = t.sim('ddm', p, 'ddm'), s = tally(run);
     const th = 1 / (1 + Math.exp(2 * p.A * p.z / (p.c * p.c)));
     t.ok(Math.abs(s.ER - th) / th < 0.12, `sim ER=${(100 * s.ER).toFixed(2)}%  theory=${(100 * th).toFixed(2)}% (continuous-time closed form; Euler-biased but close)`);
     const BETA = 0.5826, ref = (A, z, c, dt) => { const zc = z + BETA * c * Math.sqrt(dt), a = A * zc / (c * c); return { ER: 1 / (1 + Math.exp(2 * a)), DT: (zc / A) * Math.tanh(a) }; };
@@ -28,6 +28,11 @@ export default {
     t.target('mean decision time where drift × bound ÷ noise² = 1.92, as a fraction of the zero-drift mean', 0.5, half.DT / ceiling.DT, 0.03, 'Section 5, manuscript p. 16: halfway between floor and ceiling RT at coherence 1.92/(k·a′)');
     for (const [A, z, c] of [[0.5, 1.5, 1], [2, 0.8, 1.5]]) { const e = tally(t.sim('ddm', { ...p, A, z, c }, 'ddm2' + A)), q = ref(A, z, c, p.dt);
       t.ok(t.rel(e.ER, q.ER) < 0.06 && t.rel(e.DT, q.DT) < 0.04, `second operating point A=${A} z=${z} c=${c}: ER off by ${(100 * t.rel(e.ER, q.ER)).toFixed(1)}%, DT off by ${(100 * t.rel(e.DT, q.DT)).toFixed(1)}%`); }
+    const M = key => t.SIM.MODELS.ddm.metrics.find(q => q.key === key);
+    t.ok(Math.abs(M('err').value(run, p) - 100 * s.ER) < 1e-9 && Math.abs(M('rt').value(run, p) - s.DT) < 1e-9, `the error-rate and decision-time metrics are the tallies checked above: ${M('err').value(run, p).toFixed(2)}% and ${M('rt').value(run, p).toFixed(4)} s`);
+    for (const [A, z, c] of [[1, 1, 1], [0.5, 1.5, 1], [2, 0.8, 1.5]]) { const q = ref(A, z, c, 0), P = { ...p, A, z, c };
+      t.ok(t.rel(M('err').theory(P) / 100, q.ER) < 1e-9 && t.rel(M('rt').theory(P), q.DT) < 1e-9, `the theory shown beside the metrics is the continuous-time closed form at A=${A} z=${z} c=${c}: ${M('err').theory(P).toFixed(2)}%, ${M('rt').theory(P).toFixed(4)} s`); }
+    t.ok(t.rel(M('rt').theory({ ...p, A: 0 }), p.z * p.z / (p.c * p.c)) < 1e-9, `at zero drift the theory for the mean decision time is z²/c²: ${M('rt').theory({ ...p, A: 0 }).toFixed(4)} s`);
   },
   vision(t) {
     let worst = 0; for (const th of [20, 60, 110, 150]) { const d = t.sim('vision', { contrast: 1, noise: 0.02, ori: th }, 'vis' + th); const e = Math.abs(((d.dec - th + 90) % 180) - 90); if (e > worst) worst = e; }
@@ -70,9 +75,9 @@ export default {
     const s = { S1: 0.6, S2: 0.1, In1: 0, In2: 0 }; for (let k = 0; k < 20000; k++) t.L.decision.wwStep(s, { coh: 0, sigma: 0 }, 0.0005, () => 0);
     t.target('gating of the winning pool at the attractor, c′ = 0', 0.66, s.S1, 0.03, 'Fig. 4B, read off the plot');
     t.target('gating of the losing pool at the attractor, c′ = 0', 0.07, s.S2, 0.03, 'Fig. 4B, read off the plot');
-    { const over = { coh: 25, Jc: 0.06, sigma: 0.03 }, p = { ...t.def('attractor'), ...over }, d = t.sim('attractor', over, 'tie'), rng = t.SIM.makeRNG(t.env('tie', p).seed + '#25'), g = () => t.SIM.gaussian(rng), q = { S1: 0.1, S2: 0.1, In1: 0, In2: 0 }; let worst = 0;
+    { const over = { coh: 25, Jc: 0.06, sigma: 0.03 }, p = { ...t.def('attractor'), ...over }, d = t.sim('attractor', over, 'tie'), rng = t.SIM.trialRng(t.env('tie', p).seed, 0), g = () => t.SIM.gaussian(rng), q = { S1: 0.1, S2: 0.1, In1: 0, In2: 0 }; let worst = 0;
       for (let k = 0; k <= 2000; k++) { t.L.decision.wwStep(q, over, 0.0005, g); if (k % 10 === 0) worst = Math.max(worst, Math.abs(q.S1 - d.s1[k / 10]), Math.abs(q.S2 - d.s2[k / 10])); }
-      t.ok(d.s1.length === 201 && worst < 1e-12, `simulate() is the checked step function driven by the sliders: its S₁, S₂ trace equals wwStep with the same coherence, J_c, σ and noise (max difference ${worst.toExponential(1)})`); }
+      t.ok(d.s1.length === 201 && worst < 1e-12, `simulate() is the checked step function driven by the sliders: the S₁, S₂ trace of its first trial equals wwStep with the same coherence, J_c, σ and noise (max difference ${worst.toExponential(1)})`); }
     const W = t.L.decision.WW, want = { a: 270, b: 108, d: 0.154, gamma: 0.641, Js: 0.2609, Jc: 0.0497, I0: 0.3255, JAext: 5.2e-4, sigma: 0.02 };
     t.ok(Object.keys(want).every(k => W[k] === want[k]), 'the circuit constants equal the Appendix values (a, b, d, γ, J_N,11, J_N,12, I_0, J_A,ext, σ_noise)');
   },
@@ -108,7 +113,7 @@ export default {
     t.ok(finite && R > 0.15, `reports concentrate toward target (resultant R=${R.toFixed(2)} » ~0 uniform)`);
     let near = 0; for (const e of d.errs) if (Math.abs(e) < 2 * d.sd) near++; const expect = d.pT * 0.954 + d.pGuess * (4 * d.sd / (2 * Math.PI));
     t.ok(Math.abs(near / d.errs.length - expect) < 0.04, `fraction of reports within 2 SD of the target: ${(near / d.errs.length).toFixed(3)} vs ${expect.toFixed(3)} expected from the mixture (tol 0.04)`);
-    const FIG3D = [13.8, 17.9, 21.7, 24.7], DEG = 180 / Math.PI, SD_TOL = 0.2, sds = t.SIM.MODELS.wm.presets.map(P => t.sim('wm', P.params, 'wm-preset').sd * DEG);
+    const FIG3D = [13.8, 17.9, 21.7, 24.7], SD_TOL = 0.2, sds = t.SIM.MODELS.wm.presets.filter(P => P.name.startsWith('Fig. 3')).map(P => t.metric('wm', 'memSd', P.params, 'wm-preset'));
     t.ok(sds.length === FIG3D.length && sds.every((s, i) => Math.abs(s - FIG3D[i]) < SD_TOL), `κ of each preset as a circular SD: ${sds.map(s => s.toFixed(1) + '°').join(', ')} vs ${FIG3D.map(s => s + '°').join(', ')} read off Fig. 3d (tol ${SD_TOL}°)`);
   },
   hopfield(t) {

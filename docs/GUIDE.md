@@ -111,8 +111,8 @@ One harness, many control + view types — every plot is live, so you build intu
 <td width="50%"><img src="shots/sir-spread.png" alt="space-time kymograph of a spatial SIR epidemic"><br/><b>Heatmap, a travelling wave.</b> A spatial SIR epidemic as a space-time kymograph (macro scale, Spread lens).</td>
 </tr>
 <tr>
-<td width="50%"><img src="shots/attractor-landscape.png" alt="flow-speed map of an attractor network"><br/><b>Heatmap, a flow-speed map.</b> A decision network's (S1, S2) flow speed with the trajectory settling where the flow is slow (network scale, Landscape lens).</td>
-<td width="50%"><b>Same harness, any scale.</b> These heatmaps (a metric landscape, an epidemic kymograph, a phase-plane flow) all come from the same <code>g.heat</code> and <code>g.colorbar</code>; the twenty-one models span behavioural, single-neuron, sensory, network, and macro scales.</td>
+<td width="50%"><img src="shots/attractor-landscape.png" alt="phase plane of an attractor network"><br/><b>Phase plane.</b> A decision network's (S1, S2) plane: the direction of flow, the two nullclines, the fixed points marked by stability, and one trial's path (network scale, Landscape lens).</td>
+<td width="50%"><b>Same harness, any scale.</b> A metric landscape and an epidemic kymograph come from <code>g.heat</code> and <code>g.colorbar</code>, a phase plane from <code>g.field</code> and <code>g.contour</code>; the twenty-one models span behavioural, single-neuron, sensory, network, and macro scales.</td>
 </tr>
 </table>
 
@@ -120,17 +120,19 @@ A screen can be **linked** for sharing or screenshots. `index.html#lif-raster` o
 lens (`#<model id>` or `#<model id>-<lens key>`), and the address follows as you move between tabs
 and lenses. A query string adds the rest of the opening state:
 `index.html?model=ddm&lens=sim&p.z=2&seed=abc&head=30` sets parameters (`p.<name>=`), the RNG seed,
-the playhead (`head=`, or `still=1` for the last frame) and the plot text size (`text=`). The
-**Copy link** button on the rail writes the model, lens, seed, any changed parameters, a paused
-playhead and a changed text size. Parameter values
-are remembered per model while the page is open. The **Text size** control on the rail scales every
-label for talks.
+the playhead (`head=`, or `still=1` for the last frame) and the plot text size (`text=`). A pinned
+result (`pin=1`, with `pin.<name>=` and `pin.seed=` where it differs from the defaults), a sweep
+(`sweep=<name>`, with `sv=<values>` when the values were edited) and the open question (`q=<n>`)
+travel the same way. The **Copy link** button on the rail writes all of it, so a lesson screen or a
+figure for a talk opens again exactly as it was. Parameter values are remembered per model while the
+page is open. The **Text size** control on the rail scales every label, tag and readout for talks.
 
 **Pin** keeps the current result as a reference: every view then shows the pinned run beside the live
 one **on the same axes** (stacked on a phone), and one line names what changed since (a parameter,
-the seed). **sweep** on a slider shows every view at four values of that parameter, side by side on
-the same axes; when one run takes long the panes fill one at a time, and a pane that waits is dimmed and tagged
-"not updated yet".
+the seed). **sweep** on any control (a slider, a choice, a switch) runs the model at several values
+of it and shows the views side by side on the same axes, at most four panes. The values are yours to
+edit: type a list (`0.6, 1, 1.6`) or a range (`0:0.25:2`), from two to twelve values. When one run
+takes long the panes fill one at a time, and a pane that waits is dimmed and tagged "not updated yet".
 Both work for every model with no extra code. Curves and histograms share axes and
 bar scale; rasters, heatmaps, images and category bars keep each pane's own axes.
 
@@ -141,8 +143,30 @@ bar scale; rasters, heatmaps, images and category bars keep each pane's own axes
 </tr>
 </table>
 
+### Numbers to read, questions to answer
+
+A model can declare **metrics**: the few numbers a reader should take from the screen (an error
+rate, a mean decision time, a firing rate), each computed from the simulated data and, where a closed
+form exists, shown beside its theoretical value. They appear in a strip above the views. With a
+pinned result the strip reads `pinned → now`. With a sweep each metric is drawn against the swept
+parameter, seven points by default, with the theory as a dashed curve: sweeping coherence in the
+attractor network gives its psychometric and chronometric curves with no extra code.
+
+A model can also declare **questions**. The "Predict, then check" box on the rail asks one ("The
+bound z doubles. What happens to the error rate?"); the reader commits to an answer, and only then
+the page pins the starting state, makes the change, marks the answer right or wrong and explains
+why. The gate runs each question's change itself and fails if the simulation does not do what the
+answer says.
+
+<table>
+<tr>
+<td width="50%"><img src="shots/ddm-metrics.png" alt="drift-diffusion model swept over the bound, with error rate and mean decision time against the bound"><br/><b>Metrics against a swept parameter.</b> The bound z swept over seven values: error rate and mean decision time as simulated points on the dashed closed form (drift-diffusion, Simulation lens).</td>
+<td width="50%"><img src="shots/ddm-question.png" alt="a prediction question answered, with the pinned run beside the changed one"><br/><b>Predict, then check.</b> After the answer the page pins the start, doubles the bound and shows both runs with <code>pinned → now</code> metrics (drift-diffusion).</td>
+</tr>
+</table>
+
 Moving a slider keeps the playhead where it is, so the end state stays in view while you tune.
-Hover a plot to read values; **PNG** on a view and **Save data** on the rail get results out of the
+Hover a plot to read values (a curve's nearest point, a histogram bar's count, a heatmap cell); **PNG** on a view and **Save data** on the rail get results out of the
 browser; presets, a per-field reset and keyboard transport are listed in the template's
 [`README.md`](../skills/ccn-sim/assets/template/README.md) under "Using the page".
 
@@ -250,11 +274,24 @@ mymodel: {
   // OPTIONAL — choose ONE if the model is sequential:
   anim:   { length:(p,data)=> N },              // continuous playhead: ui.head ∈ [0,N]
   stages: (p,data)=> [ {key,name,about}, … ],   // process mode: a step-by-step stage stepper
+
+  // OPTIONAL — numbers to read, questions to answer, named states, where the model comes from:
+  metrics:   [ {key:'err', label:'error rate', unit:'%', digits:1,
+                value:(data,p)=> number|null, theory:(p)=> number|null} ],
+  questions: [ {ask:'The bound z doubles. What happens to the error rate?', options:['falls','same','rises'],
+                answer:0, set:{z:2}, why:'…', expect:{metric:'err', change:'down'}} ],
+  presets:   [ {name:'Fig. 2, hard', params:{coh:3.2}, note:'…'} ],   // a preset is a whole state: defaults + params
+  source:    { cite, doi, equations:[{text, ref}], deviations:['…'] },
 }
 ```
 
+A parameter can also carry `from:'paper: Table 1'` (or `assumed:` / `inferred:`) to say where its
+default comes from, and `when:{rule:'collapsing'}` to appear only while another control has that
+value.
+
 The control rail, the simulate-on-change loop, the transport, and the view grid are all
-generated from this one entry — you never wire up a control or a redraw by hand. (A
+generated from this one entry — you never wire up a control or a redraw by hand; so are the metric
+strip, the sweep charts and the question box when the entry declares them. (A
 histogram, like any graphic, is drawn inside a view with `g.bars` + `Plot.histify`.) Why
 this shape works:
 
@@ -283,6 +320,17 @@ decision model: one update, one trial, the statistics. A network: structure, act
 representation, landscape. A vision model: architecture, layer transforms. Where there is
 structure, show it first. The template's drift-diffusion, attractor, and early-vision models are
 the worked exemplars; see [`references/levels.md`](../skills/ccn-sim/references/levels.md).
+
+### Variations in a session
+
+Most requests after the first build are variations, and each is a small edit to one entry. A number
+the user asks for becomes a `metric`. A model option (a starting bias, a collapsing bound, another
+learning rule) becomes an `enum` or `bool` parameter whose default is the original model, with
+`when` on the controls only that option uses; pressing **sweep** on it puts the options side by
+side. A new plane is a grid computed in `simulate()` and drawn with `g.heat`, `g.contour` and
+`g.field`; for a two-variable system `CCNLIB.plane` gives the flow and the fixed points with their
+stability. A thing to teach becomes a `question`. The skill's "Variations" section lists the checks
+each one owes.
 
 ### Scaling to a whole paper — screens and conditions
 
@@ -423,12 +471,12 @@ mixtures), and Brian2 / *Neuronal Dynamics* / Neuromatch (canonical neuron model
   mass conservation in the SIR model, and the Bayes-filter trajectory against an independent
   recursion. It then checks every exported `ccnlib.js` building block against a closed form or a
   known value, including the ones no shipped example uses. It must pass before a model is "done".
-  A deliberate-error probe in `tests/` measures how much the gate catches: 51 of 54 seeded
+  A deliberate-error probe in `tests/` measures how much the gate catches: 59 of 62 seeded
   errors on its own, two more by the golden baseline of the shipped examples, and the last (a
   toolbox that throws on load) by the browser smoke test.
 - **GUI QC pipeline.** Beyond the static gate, every build walks
   [`references/gui-qc.md`](../skills/ccn-sim/references/gui-qc.md): a **visual checklist**
-  (no clipped/overlapping text, ceiling/chance reference lines, accuracy clamped to `[chance,1]`,
+  (no clipped/overlapping text, ceiling/chance reference lines, titles that stay true at every slider position,
   units on every axis, legends off the data, a colorbar on every heatmap, a loading overlay on
   heavy screens) and **one independent review** (plot readability, concept clarity, fidelity to the
   paper's pages) with one focused follow-up on its fixes.

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>ccn-sim — cognitive computational neuroscience simulator</title>
 <style>
-:root{ color-scheme:light; --plot-min:258px; --tag-h:20px; }
+:root{ color-scheme:light; --plot-min:258px; --tag-h:20px; --across-h:176px; --ts:1; }
 *{box-sizing:border-box} html,body{height:100%} [hidden]{display:none !important}
 body{margin:0; background:var(--bg); color:var(--ink); font-family:var(--sans); font-size:14px; line-height:1.45; -webkit-font-smoothing:antialiased; overflow:hidden}
 :focus-visible{outline:2px solid var(--ink); outline-offset:2px}
@@ -38,7 +38,7 @@ details.more{font-size:12px; color:var(--ink-dim)} details.more>summary{cursor:p
 .ftools{display:flex; gap:4px; align-items:center} .fbtn{font-family:var(--mono); font-size:10.5px; line-height:1; color:var(--ink-dim); background:var(--surface); border:1px solid var(--edge-2); border-radius:5px; padding:3px 5px; cursor:pointer} .fbtn:hover{color:var(--accent); border-color:var(--accent)} .fbtn[aria-pressed="true"]{background:var(--accent); color:var(--on-accent); border-color:var(--accent)} .fbtn[hidden]{display:none}
 .field.mod label::before,.field.mod .flabel::before{content:"●"; color:var(--accent); font-size:8px; margin-right:5px; vertical-align:2px}
 .hud{position:absolute; inset:0; pointer-events:none; z-index:2} .hud i{position:absolute; background:var(--ink-dim); opacity:.55} .hud .vx{top:0; bottom:0; width:1px} .hud .hy{left:0; right:0; height:1px}
-.hud b{position:absolute; font-family:var(--mono); font-size:10.5px; font-weight:500; color:var(--surface); background:var(--ink); border-radius:4px; padding:1px 6px; white-space:nowrap}
+.hud b{position:absolute; font-family:var(--mono); font-size:calc(10.5px*var(--ts)); font-weight:500; color:var(--surface); background:var(--ink); border-radius:4px; padding:1px 6px; white-space:nowrap}
 .ptools{position:absolute; left:6px; bottom:5px; z-index:3; opacity:0; transition:opacity .15s} .plot:hover .ptools,.ptools:focus-within{opacity:1}
 .keys{margin:0; font-size:11px; color:var(--ink-dim); line-height:1.5} .keys kbd{font-family:var(--mono); font-size:10.5px; border:1px solid var(--edge-2); border-radius:4px; padding:0 4px; background:var(--surface-2)}
 .note{margin:0; font-size:11.5px; color:var(--ink); line-height:1.5; padding:9px 11px; border-radius:8px; background:var(--accent-soft); border:1px solid var(--accent-line); border-left:2px solid var(--accent)}
@@ -74,9 +74,9 @@ input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;bac
 .tbar .transport{display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; flex:1 1 340px; min-width:0}
 .tctrl{display:flex; gap:5px} .tctrl button{width:32px;height:30px;border-radius:7px;border:1px solid var(--edge-2);background:var(--surface);color:var(--ink-dim);cursor:pointer;display:grid;place-items:center} .tctrl button:hover{color:var(--accent);border-color:var(--accent)} .tctrl button svg{width:13px;height:13px;fill:currentColor}
 .scrub{flex:1 1 110px; min-width:90px}
-.tread{font-family:var(--mono);font-size:11.5px;color:var(--ink-dim);white-space:nowrap;min-width:120px;text-align:right} .tread b{color:var(--ink);font-weight:600}
+.tread{font-family:var(--mono);font-size:calc(11.5px*var(--ts));color:var(--ink-dim);white-space:nowrap;min-width:120px;text-align:right} .tread b{color:var(--ink);font-weight:600}
 .spd{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--ink-dim)} .spd input{width:90px}
-.tip{margin:0; padding:9px 18px 0; font-size:12px; color:var(--ink-dim); line-height:1.4}
+.tip{margin:0; padding:9px 18px 0; font-size:calc(12px*var(--ts)); color:var(--ink-dim); line-height:1.4}
 .tip:empty{display:none}
 .views{flex:1 1 auto; min-height:0; padding:12px; overflow:auto; display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr)); grid-auto-rows:minmax(var(--plot-min),1fr); align-content:start}
 .views::-webkit-scrollbar{width:9px}.views::-webkit-scrollbar-thumb{background:var(--edge-2);border-radius:6px}
@@ -87,9 +87,20 @@ input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;bac
 .plot .pane{position:relative; min-width:0; min-height:0} .plot .pane.ref{border-left:1px dashed var(--edge-2)} .plot:not(.pinned)>.pane{position:absolute; inset:0}
 .plot.sweep>.pane.live{display:none} .plot.sweep>.pane.ref:nth-child(2){border-left:0}
 .plot .pane canvas{transition:opacity .15s} .plot .pane.stale canvas{opacity:.45; transition-delay:.12s}
-.reftag{position:absolute; top:0; left:0; right:0; height:var(--tag-h); line-height:var(--tag-h); z-index:1; font-family:var(--mono); font-size:10.5px; font-weight:600; color:var(--ink); background:var(--surface-2); border-bottom:1px solid var(--edge); padding:0 8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center; pointer-events:none}
+.reftag{position:absolute; top:0; left:0; right:0; height:var(--tag-h); line-height:var(--tag-h); z-index:1; font-family:var(--mono); font-size:calc(10.5px*var(--ts)); font-weight:600; color:var(--ink); background:var(--surface-2); border-bottom:1px solid var(--edge); padding:0 8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center; pointer-events:none}
 .plot.pinned .pane canvas{top:var(--tag-h); height:calc(100% - var(--tag-h))} .plot.pinned .pane .hud{top:var(--tag-h)}
-.pinline{margin:0; padding:9px 18px 0; font-family:var(--mono); font-size:11.5px; color:var(--ink); line-height:1.45; overflow-wrap:anywhere}
+.pinline{margin:0; padding:9px 18px 0; font-family:var(--mono); font-size:calc(11.5px*var(--ts)); color:var(--ink); line-height:1.45; overflow-wrap:anywhere}
+.sweepbar{margin:0; padding:9px 18px 0; display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; font-family:var(--mono); font-size:calc(11.5px*var(--ts)); color:var(--ink)}
+.sweepbar input{flex:1 1 180px; min-width:120px; font-family:var(--mono); font-size:11.5px; color:var(--ink); background:var(--surface-2); border:1px solid var(--edge-2); border-radius:6px; padding:3px 7px}
+.sweepbar input:focus-visible{outline:2px solid var(--accent); outline-offset:1px; border-color:var(--accent)} .sweepbar .hint{flex:1 1 100%; color:var(--ink-dim)}
+.metrics{margin:0; padding:9px 18px 1px; display:flex; flex-wrap:wrap; gap:5px 8px}
+.metric{font-family:var(--mono); font-size:calc(11.5px*var(--ts)); color:var(--ink-dim); background:var(--surface); border:1px solid var(--edge); border-radius:7px; padding:3px 9px; min-width:0; overflow-wrap:anywhere} .metric b{color:var(--ink); font-weight:600} .metric .th{margin-left:7px; padding-left:7px; border-left:1px solid var(--edge-2)}
+.across{flex:0 0 auto; padding:12px 12px 0; display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr))}
+.mplot{position:relative; height:var(--across-h); border:1px solid var(--edge); border-radius:10px; overflow:hidden; background:var(--surface)} .mplot canvas{position:absolute; inset:0; width:100%; height:100%; display:block}
+.presetnote{margin:0; font-size:11.5px; color:var(--ink-dim); line-height:1.45} .presetnote:empty{display:none}
+.tryask{margin:0; font-size:12.5px; color:var(--ink); line-height:1.5} .tryopts{display:flex; flex-direction:column; gap:5px}
+.tryopts .chip{border-radius:8px; text-align:left; padding:6px 10px} .tryopts .chip:disabled{cursor:default; opacity:.7} .tryopts .chip.right{border-color:var(--accent); opacity:1; font-weight:600}
+.trynav{display:flex; align-items:center; gap:8px; font-family:var(--mono); font-size:11px; color:var(--ink-dim)} .trynav span{flex:1}
 .btn:disabled{opacity:.55; cursor:default}
 #loading{position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; gap:13px; background:var(--veil); -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px); z-index:20}
 #loading.on{display:flex}
@@ -107,7 +118,7 @@ input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;bac
   .tread{min-width:0; text-align:left; white-space:normal; flex:1 1 100%; order:9} .spd input{width:72px}
   .tip{padding:9px 16px 0}
   .views{overflow:visible; padding:12px 16px 16px; grid-template-columns:minmax(0,1fr); grid-auto-rows:280px}
-  .pinline{padding:9px 16px 0}
+  .pinline,.sweepbar{padding:9px 16px 0} .metrics{padding:9px 16px 1px} .across{padding:12px 16px 0}
   .views.pinned{grid-template-columns:minmax(0,1fr); grid-auto-rows:calc(var(--rows,2)*260px)}
   .plot.pinned{grid-template-columns:minmax(0,1fr); grid-template-rows:repeat(var(--rows,2),minmax(0,1fr))} .plot .pane.ref{border-left:0; border-top:1px dashed var(--edge-2)} .plot.sweep>.pane.ref:nth-child(2){border-top:0}
 }
@@ -126,7 +137,9 @@ input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;bac
         <details class="more" id="noteBox"><summary>Equations and what to look for</summary><p class="note" id="note"></p></details>
         <details class="more" id="sourceBox" hidden><summary>Source and provenance</summary><p class="src" id="sourceCite"></p><ul class="eqs" id="sourceEqs"></ul><ul class="devs" id="sourceDevs"></ul></details>
       </section>
-      <section class="block"><h2>Parameters</h2><div class="chips" id="presets" role="group" aria-label="Presets"></div><div id="paramFields" class="fields"></div></section>
+      <section class="block" id="tryBox" hidden><h2>Predict, then check</h2><p class="tryask" id="tryAsk"></p><div class="tryopts" id="tryOpts" role="group" aria-label="Answers"></div><p class="note" id="tryWhy" hidden></p>
+        <div class="trynav"><span id="tryPos"></span><button class="fbtn" id="tryPrev" type="button" aria-label="Previous question">‹ prev</button><button class="fbtn" id="tryNext" type="button" aria-label="Next question">next ›</button></div></section>
+      <section class="block"><h2>Parameters</h2><div class="chips" id="presets" role="group" aria-label="Presets"></div><p class="presetnote" id="presetNote"></p><div id="paramFields" class="fields"></div></section>
       <section class="block"><h2>Run</h2>
         <div class="field"><div class="row"><label for="seedInput">RNG seed</label></div><div class="seed"><input id="seedInput" type="text" spellcheck="false" autocomplete="off"/><button class="dice" id="diceBtn" type="button" title="Random seed" aria-label="Random seed"><span aria-hidden="true">⚂</span></button></div></div>
         <div class="actions">
@@ -165,6 +178,9 @@ input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;bac
       </div>
       <p class="tip" id="tip"></p>
       <p class="pinline" id="pinLine" hidden></p>
+      <div class="sweepbar" id="sweepBar" hidden><label for="sweepVals" id="sweepLabel"></label><input id="sweepVals" type="text" spellcheck="false" autocomplete="off" title="The values to compare: a list such as 0.5, 1, 2 or a range such as 0:0.25:2 (from:step:to)"/><button class="fbtn" id="sweepEven" type="button" title="Back to evenly spaced values over the whole range">even</button><button class="fbtn" id="sweepPresets" type="button" title="Use the values this parameter takes in the presets">preset values</button><span class="hint" id="sweepHint"></span></div>
+      <div class="metrics" id="metrics" hidden></div>
+      <div class="across" id="across" hidden></div>
       <div class="views" id="views"></div>
       <div id="loading"><div class="ttl">computing…</div><div class="barwrap" id="loadingProg" role="progressbar" aria-label="Computing" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="bar" id="loadingBar"></div></div><div class="sub" id="loadingSub"></div></div>
       <div class="sr" id="live" aria-live="polite"></div>
@@ -185,8 +201,10 @@ const isModel=id=>SIM.MODEL_ORDER.includes(id);
 const DEFAULT_SEED='ccn-sim';
 const SPEED={ anim:{min:1, max:800, step:1, value:12, unit:'frames'}, stage:{min:0.2, max:8, step:0.1, value:1.4, unit:'steps'} };
 const WAIT={ simulate:220, resize:90, copied:1400 };
-const SWEEP_PANES=4, LONG_TASK_MS=50;
+const SWEEP_PANES=4, SWEEP_POINTS=7, SWEEP_MAX=12, LONG_TASK_MS=50, THEORY_POINTS=60, ACROSS_PAD=0.08, AUTOPLAY_S=10, MIN_PLACES=4, MAX_PLACES=12, SNAP_PX=14, TAG_H=20, NO_VALUE='n/a';
 const round4=v=>+(+v).toFixed(4);
+const decimals=x=>{ const t=String(x), e=t.indexOf('e-'), m=(e<0?t:t.slice(0,e)).split('.')[1]||''; return m.length+(e<0?0:+t.slice(e+2)); };
+const snap=(sp,v)=>+(+v).toFixed(clamp(decimals(sp.step), MIN_PLACES, MAX_PLACES));
 const sameVal=(a,b)=>a===b || (typeof a==='number' && typeof b==='number' && Math.abs(a-b)<1e-9);
 const seedValue=()=>$('#seedInput').value||DEFAULT_SEED;
 const mqReduce = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -195,7 +213,7 @@ const S={ modelId:SIM.MODEL_ORDER[0], params:{}, seed:DEFAULT_SEED, data:null, s
   mem:{}, lensMem:{},
   views:[], canvases:[], anim:null, length:1, maxHead:1, head:1, playing:false, speed:SPEED.anim.value, speedMode:null, lastT:null, rafId:0, gen:0, suppress:false,
   stageMode:false, stageList:null, lens:null, lensKeys:null, loading:false,
-  pins:{}, sweeps:{}, refs:[], bound:null, resume:null, sweepKey:null, sweepRuns:new Map(), simMs:0, spent:0, pump:0, cards:null };
+  pins:{}, sweeps:{}, sweepVals:{}, points:[], acrossKey:null, tryAt:{}, tried:{}, speedOwn:false, bootPin:null, refs:[], bound:null, resume:null, sweepKey:null, sweepRuns:new Map(), simMs:0, spent:0, pump:0, cards:null };
 function activeSpec(){ return (S.model&&S.model.lenses&&S.lens) ? S.model.lenses[S.lens] : S.model; }
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const defaultsOf=m=>{ const p={}; (m.params||[]).forEach(s=>{ p[s.name]=s.default; }); return p; };
@@ -215,7 +233,11 @@ function coerce(spec,raw){
 function stateUrl(){ const q=new URLSearchParams(); q.set('model',S.modelId); if(S.lens) q.set('lens',S.lens);
   const seed=seedValue(); if(seed!==DEFAULT_SEED) q.set('seed',seed);
   for(const s of (S.model.params||[])){ const v=S.params[s.name], d=defOf(s); if(v!==d) q.set('p.'+s.name, s.type==='bool'?(v?1:0):v); }
-  if((S.stageMode||S.anim) && !S.playing && S.head<S.maxHead) q.set('head', round4(S.head));
+  const P=S.pins[S.modelId], sp=sweptSpec(), raw=(s,v)=>s.type==='bool'?(v?1:0):v;
+  if(P){ q.set('pin',1); if(P.seed!==DEFAULT_SEED) q.set('pin.seed',P.seed); for(const s of (S.model.params||[])){ const v=P.params[s.name]; if(v!==defOf(s)) q.set('pin.'+s.name, raw(s,v)); } }
+  else if(sp){ q.set('sweep',sp.name); const own=S.sweepVals[S.modelId+'/'+sp.name]; if(own) q.set('sv', own.map(v=>raw(sp,v)).join(',')); }
+  if((S.stageMode||S.anim) && !S.playing) q.set(...(S.head<S.maxHead ? ['head', round4(S.head)] : ['still', 1]));
+  const at=S.tryAt[S.modelId]||0; if(at>0 && (S.model.questions||[]).length) q.set('q', at+1);
   const text=+$('#fontScale').value; if(text!==1) q.set('text', text);
   return location.href.split(/[?#]/)[0]+'?'+q.toString()+'#'+S.modelId+(S.lens?'-'+S.lens:''); }
 let boot=true;
@@ -246,8 +268,8 @@ function markField(spec){ const w=$('#w_'+spec.name); if(!w) return; const mod=!
 function fieldTools(spec){ const box=document.createElement('span'); box.className='ftools';
   const r=document.createElement('button'); r.type='button'; r.className='fbtn reset'; r.textContent='↺'; r.hidden=true; r.title='Back to the default ('+fmtVal(spec,defOf(spec))+')'; r.setAttribute('aria-label','Reset '+(spec.label||spec.name)+' to its default');
   r.onclick=()=>setParams({[spec.name]:defOf(spec)}); box.appendChild(r);
-  if(!spec.type){ const w=document.createElement('button'); w.type='button'; w.className='fbtn sweep'; w.textContent='sweep'; w.title='Show the views at '+SWEEP_PANES+' values of this parameter, side by side';
-    w.setAttribute('aria-pressed', S.sweeps[S.modelId]===spec.name); w.onclick=()=>toggleSweep(spec.name); box.appendChild(w); }
+  const w=document.createElement('button'); w.type='button'; w.className='fbtn sweep'; w.textContent='sweep'; w.title=spec.type ? 'Show the views at each setting of this control, side by side' : 'Show the views at several values of this parameter, side by side, and each metric against it';
+  w.setAttribute('aria-pressed', S.sweeps[S.modelId]===spec.name); w.onclick=()=>toggleSweep(spec.name); box.appendChild(w);
   return box; }
 function makeField(spec,obj,onChange){ const name=spec.label||spec.name;
   if(spec.type==='bool'){ const wrap=document.createElement('div'); wrap.className='field';
@@ -271,7 +293,7 @@ function makeField(spec,obj,onChange){ const name=spec.label||spec.name;
   range.setAttribute('aria-label', name+(spec.unit?' ('+spec.unit+')':''));
   wrap.appendChild(row); wrap.appendChild(range);
   const fill=v=>range.style.setProperty('--fill',clamp((v-spec.min)/(spec.max-spec.min)*100,0,100)+'%');
-  const show=v=>{ num.value=spec.int?v:+v.toFixed(4); range.value=v; fill(v); };
+  const show=v=>{ num.value=spec.int?v:snap(spec,v); range.value=v; fill(v); };
   const apply=v=>{ v=clamp(spec.int?Math.round(v):v,spec.min,spec.max); const changed=v!==obj[spec.name]; obj[spec.name]=v; show(v); if(changed) onChange&&onChange(); };
   range.addEventListener('input',()=>apply(parseFloat(range.value)));
   num.addEventListener('input',()=>{const v=parseFloat(num.value); if(!Number.isNaN(v)){obj[spec.name]=clamp(spec.int?Math.round(v):v,spec.min,spec.max); range.value=obj[spec.name]; fill(obj[spec.name]); onChange&&onChange();}});
@@ -284,52 +306,117 @@ function setModel(id, lens){ S.suppress=true; S.modelId=id; const m=SIM.MODELS[i
   if(S.lens) S.lensMem[id]=S.lens; buildLensSwitch();
   $('#blurb').textContent=m.blurb||''; $('#note').textContent=m.note||''; $('#noteBox').hidden=!m.note;
   S.params = S.mem[id] || (S.mem[id]=defaultsOf(m));
-  buildSource(m); buildFields(); S.suppress=false; recompute(); }
+  buildSource(m); buildFields(); buildTry(); S.suppress=false;
+  if(S.bootPin){ const B=S.bootPin, run=sweepRun(B.params, B.seed); S.bootPin=null; if(!run.failed) S.pins[id]={ params:B.params, seed:B.seed, data:run.data }; }
+  recompute(); }
 function buildFields(){ const m=S.model, box=$('#paramFields'); box.innerHTML='';
   (m.params||[]).forEach(p=>{ const w=makeField(p,S.params,onChange); w.id='w_'+p.name;
     const tag=provTag(p), lab=w.querySelector('label,.flabel'); if(tag&&lab) lab.appendChild(tag);
     const row=w.querySelector('.row'), tools=fieldTools(p); if(row) row.insertBefore(tools,row.lastChild); else w.insertBefore(tools,w.children[1]||null);
     box.appendChild(w); markField(p); });
-  buildPresets(); }
+  showFields(); buildPresets(); }
 function buildPresets(){ const box=$('#presets'); box.innerHTML='';
   (S.model.presets||[]).forEach(P=>{ const b=document.createElement('button'); b.type='button'; b.className='chip'; b.textContent=P.name; b.title=P.note||'';
-    b.setAttribute('aria-pressed', Object.entries(P.params).every(([k,v])=>sameVal(S.params[k],v))); b.onclick=()=>{ setParams(P.params); say('Preset: '+P.name+(P.note?'. '+P.note:'')); }; box.appendChild(b); }); }
+    b.setAttribute('aria-pressed', presetOn(P)); b.onclick=()=>{ setParams(presetState(P)); say('Preset: '+P.name+(P.note?'. '+P.note:'')); }; box.appendChild(b); }); presetNote(); }
+const presetState=P=>({...defaultsOf(S.model), ...P.params});
+const presetOn=P=>Object.entries(presetState(P)).every(([k,v])=>sameVal(S.params[k],v));
+const shownNow=spec=>Object.entries(spec.when||{}).every(([k,v])=>[].concat(v).some(one=>sameVal(S.params[k],one)));
+function showFields(){ for(const s of (S.model.params||[])){ const w=$('#w_'+s.name); if(w) w.hidden=!shownNow(s); } }
+function presetNote(){ const P=(S.model.presets||[]).find(q=>q.note && presetOn(q)); $('#presetNote').textContent=P ? P.name+': '+P.note : ''; }
+function buildTry(){ const qs=S.model.questions||[], box=$('#tryBox'), id=S.modelId; box.hidden=!qs.length; if(!qs.length) return;
+  const k=clamp(S.tryAt[id]||0, 0, qs.length-1), Qn=qs[k], done=S.tried[id+'/'+k], opts=$('#tryOpts'), why=$('#tryWhy'); S.tryAt[id]=k;
+  $('#tryAsk').textContent=Qn.ask; opts.innerHTML='';
+  Qn.options.forEach((text,i)=>{ const b=document.createElement('button'); b.type='button'; b.className='chip'+(done!=null && i===Qn.answer ? ' right' : ''); b.textContent=(done!=null && i===Qn.answer ? '✓ ' : '')+text; b.setAttribute('aria-pressed', done===i); b.disabled=done!=null;
+    b.onclick=()=>answerTry(k,i); opts.appendChild(b); });
+  why.hidden=done==null; why.textContent = done==null ? '' : (done===Qn.answer ? 'Right. ' : 'Not this time. ')+Qn.why+' The result before the change is pinned beside the result after it.';
+  $('#tryPos').textContent='Question '+(k+1)+' of '+qs.length; $('#tryPrev').disabled=k===0; $('#tryNext').disabled=k===qs.length-1; }
+function answerTry(k, choice){ const id=S.modelId, Qn=S.model.questions[k], start={...defaultsOf(S.model), ...(Qn.from||{})};
+  S.tried[id+'/'+k]=choice; delete S.sweeps[id]; S.seed=seedValue(); const run=sweepRun(start, S.seed);
+  if(run.failed) delete S.pins[id]; else S.pins[id]={ params:start, seed:S.seed, data:run.data };
+  if(Qn.lens && S.model.lenses && has(S.model.lenses,Qn.lens) && S.lens!==Qn.lens) switchLens(Qn.lens);
+  S.cards=null; setParams({...start, ...Qn.set}); stopPlayback(); S.head=S.maxHead; drawAll(); readout(); buildTry();
+  say((choice===Qn.answer?'Right. ':'Not this time. ')+Qn.why); }
 function setParams(over){ S.suppress=true; Object.assign(S.params, over); buildFields(); S.suppress=false; recompute(true); }
 function buildSource(m){ const box=$('#sourceBox'), src=m.source; box.hidden=!src; if(!src) return;
   const cite=$('#sourceCite'); cite.textContent=src.cite; if(src.doi){ const d=document.createElement('span'); d.className='doi'; d.textContent=' doi:'+src.doi; cite.appendChild(d); }
   const eqs=$('#sourceEqs'); eqs.innerHTML=''; (src.equations||[]).forEach(e=>{ const li=document.createElement('li'), c=document.createElement('code'), r=document.createElement('span'); c.textContent=e.text; r.textContent=e.ref; li.appendChild(c); li.appendChild(r); eqs.appendChild(li); });
   const dv=$('#sourceDevs'); dv.innerHTML=''; (src.deviations||[]).forEach(t=>{ const li=document.createElement('li'); li.textContent=t; dv.appendChild(li); }); }
-function onChange(){ if(S.suppress) return; (S.model.params||[]).forEach(markField); for(const b of $('#presets').children){ const P=(S.model.presets||[]).find(q=>q.name===b.textContent); if(P) b.setAttribute('aria-pressed', Object.entries(P.params).every(([k,v])=>sameVal(S.params[k],v))); } schedule(); }
+function onChange(){ if(S.suppress) return; (S.model.params||[]).forEach(markField); for(const b of $('#presets').children){ const P=(S.model.presets||[]).find(q=>q.name===b.textContent); if(P) b.setAttribute('aria-pressed', presetOn(P)); } showFields(); presetNote(); schedule(); }
 function toggleSweep(name){ const id=S.modelId, hadPin=!!S.pins[id]; if(S.sweeps[id]===name) delete S.sweeps[id]; else { S.sweeps[id]=name; delete S.pins[id]; }
   for(const b of $('#paramFields').querySelectorAll('.fbtn.sweep')) b.setAttribute('aria-pressed', b.closest('.field').id==='w_'+S.sweeps[id]);
   say(S.sweeps[id]?'Sweeping '+name+(hadPin?'. The pinned result was removed.':'.'):'Sweep off.'); recompute(true); }
-function sweepValues(sp){ const vals=[], last=Math.floor((sp.max-sp.min)/sp.step+1e-9);
-  for(let k=0;k<SWEEP_PANES;k++){ const v=round4(sp.min+Math.round(last*k/(SWEEP_PANES-1))*sp.step); if(!vals.includes(v)) vals.push(v); }
+const sweptSpec=()=>(S.model && (S.model.params||[]).find(q=>q.name===S.sweeps[S.modelId])) || null;
+const metricsOf=()=>(S.model && Array.isArray(S.model.metrics)) ? S.model.metrics : [];
+function evenValues(sp, n){ const vals=[], last=Math.floor((sp.max-sp.min)/sp.step+1e-9);
+  for(let k=0;k<n;k++){ const v=snap(sp, sp.min+Math.round(last*k/(n-1))*sp.step); if(!vals.includes(v)) vals.push(v); }
   return vals; }
+function sweepValues(sp){ const own=S.sweepVals[S.modelId+'/'+sp.name]; if(own) return own;
+  return sp.type==='bool' ? [false,true] : sp.type==='enum' ? (sp.options||[]).map((_,i)=>i).slice(0,SWEEP_MAX) : evenValues(sp, metricsOf().length ? SWEEP_POINTS : SWEEP_PANES); }
+const paneValues=vals=>vals.length<=SWEEP_PANES ? vals : Array.from({length:SWEEP_PANES}, (_,k)=>vals[Math.round(k*(vals.length-1)/(SWEEP_PANES-1))]);
+function parseSweep(sp, text){ const vals=[], add=t=>{ const v=coerce(sp,t); if(v!==undefined && !vals.some(q=>sameVal(q,v))) vals.push(v); };
+  for(const t of String(text).split(/[\s,;]+/).filter(Boolean)){ const r=sp.type ? null : t.split(':').map(Number);
+    if(r && r.length===3 && r.every(Number.isFinite) && r[1]>0 && r[2]>=r[0]){ for(let k=0; k<=SWEEP_MAX && r[0]+k*r[1]<=r[2]+r[1]*1e-9; k++) add(String(snap(sp, r[0]+k*r[1]))); } else add(t); }
+  return vals.length>=2 ? vals.sort((a,b)=>a-b).slice(0,SWEEP_MAX) : null; }
+const sweepTag=(sp,v)=>fmtVal(sp,v)+(sp.unit?' '+sp.unit:'')+' · '+(sp.label||sp.name);
+function setSweepValues(vals){ const sp=sweptSpec(); if(!sp) return; const k=S.modelId+'/'+sp.name; if(vals) S.sweepVals[k]=vals; else delete S.sweepVals[k]; staleLink(); S.acrossKey=null;
+  if(!S.simError){ pinUi(); buildCards(); drawAll(); drawMetrics(); } }
 function simulateAt(params, seed){ return S.model.simulate({...params}, { rng:SIM.makeRNG(seed), seed, params:{...params}, batch:false }); }
-function sweepRun(params){ const run={data:null, failed:null, ms:0}, t0=performance.now();
-  S.inSim=true; try{ run.data=simulateAt(params, S.seed); if(!run.data || typeof run.data!=='object') run.failed='simulate() returned no data'; }
+function sweepRun(params, seed=S.seed){ const run={data:null, failed:null, ms:0}, t0=performance.now();
+  S.inSim=true; try{ run.data=simulateAt(params, seed); if(!run.data || typeof run.data!=='object') run.failed='simulate() returned no data'; }
   catch(e){ run.failed='simulate() threw: '+((e&&e.message)||e); console.error('[ccn-sim] simulate() threw in the sweep', {model:S.modelId, params, error:e}); }
   finally{ S.inSim=false; }
   run.ms=performance.now()-t0; return run; }
 const NO_SEQ={ stages:null, len:1, max:1 };
 function sweepPane(spec, params, run){ return !run ? { data:null, failed:null, pending:true, ...NO_SEQ } : run.failed ? { data:null, failed:run.failed, pending:false, ...NO_SEQ }
   : { data:run.data, failed:null, pending:false, ...resolveSeq(spec, params, run.data, ' in the sweep') }; }
-function buildRefs(){ const id=S.modelId, spec=activeSpec(), pin=S.pins[id], sw=S.sweeps[id], out=[];
+function buildRefs(){ const id=S.modelId, spec=activeSpec(), pin=S.pins[id], sp=sweptSpec(), out=[]; S.points=[];
   if(pin) out.push({ tag:'pinned', params:pin.params, data:pin.data, ...resolveSeq(spec, pin.params, pin.data, ' on the pinned result') });
-  else if(sw){ const sp=(S.model.params||[]).find(q=>q.name===sw), vals=sp?sweepValues(sp):[], base={...(S.dataParams||S.params)}, key=JSON.stringify([id, sw, S.seed, {...base, [sw]:null}]);
+  else if(sp){ const sw=sp.name, vals=sweepValues(sp), base={...(S.dataParams||S.params)}, key=JSON.stringify([id, sw, S.seed, {...base, [sw]:null}]);
     if(S.sweepKey!==key){ S.sweepKey=key; S.sweepRuns=new Map(); }
-    const t0=performance.now()-S.spent; let cost=S.simMs;
-    for(const v of vals){ const params={...base, [sw]:v}, tag=(sp.label||sw)+' = '+fmtVal(sp,v)+(sp.unit?' '+sp.unit:''); let run=S.sweepRuns.get(v);
-      if(!run && !S.loading && performance.now()-t0+cost<=LONG_TASK_MS){ run=sweepRun(params); cost=Math.max(cost, run.ms); S.sweepRuns.set(v, run); }
-      out.push({ tag, params, value:v, ...sweepPane(spec, params, run) }); } }
+    const t0=performance.now()-S.spent, at=v=>({...base, [sw]:v}); let cost=S.simMs;
+    const early=v=>{ let run=S.sweepRuns.get(v); if(!run && !S.loading && performance.now()-t0+cost<=LONG_TASK_MS){ run=sweepRun(at(v)); cost=Math.max(cost, run.ms); S.sweepRuns.set(v, run); } return run; };
+    for(const v of paneValues(vals)){ const params=at(v); out.push({ tag:sweepTag(sp,v), params, value:v, ...sweepPane(spec, params, early(v)) }); }
+    S.points=vals.map(v=>({ value:v, params:at(v) })); if(metricsOf().length) S.points.forEach(P=>early(P.value)); }
   return out; }
-function pumpSweep(){ const mine=++S.pump, key=S.sweepKey, waiting=()=>S.refs.some(R=>R.pending);
-  const step=()=>{ if(mine!==S.pump || key!==S.sweepKey) return; const R=S.refs.find(q=>q.pending); if(!R) return;
-    const run=sweepRun(R.params); S.sweepRuns.set(R.value, run); Object.assign(R, sweepPane(activeSpec(), R.params, run)); dropHud(); drawAll();
-    if(waiting()) setTimeout(step, 0); else say('Sweep ready.'); };
-  if(waiting()) setTimeout(step, 0); }
-function haltSweep(){ if(S.refs.some(R=>R.pending)) S.pump++; }
+const sweepOwed=()=>S.refs.find(R=>R.pending) || (metricsOf().length ? S.points.find(P=>!S.sweepRuns.has(P.value)) : null) || null;
+function pumpSweep(){ const mine=++S.pump, key=S.sweepKey;
+  const step=()=>{ if(mine!==S.pump || key!==S.sweepKey) return; const R=sweepOwed(); if(!R) return;
+    const run=sweepRun(R.params); S.sweepRuns.set(R.value, run);
+    if(R.pending){ Object.assign(R, sweepPane(activeSpec(), R.params, run)); dropHud(); drawAll(); } else drawMetrics();
+    if(sweepOwed()) setTimeout(step, 0); else say('Sweep ready.'); };
+  if(sweepOwed()) setTimeout(step, 0); }
+function haltSweep(){ if(sweepOwed()) S.pump++; }
+function metricValue(M, data, params){ if(!data) return null;
+  try{ const v=M.value(data, params); return (typeof v==='number' && Number.isFinite(v)) ? v : null; }catch(e){ console.error('[ccn-sim] a metric threw', {model:S.modelId, metric:M.key, error:e}); return null; } }
+function theoryValue(M, params){ if(typeof M.theory!=='function') return null;
+  try{ const v=M.theory(params); return (typeof v==='number' && Number.isFinite(v)) ? v : null; }catch(e){ console.error('[ccn-sim] the theory of a metric threw', {model:S.modelId, metric:M.key, error:e}); return null; } }
+const fmtMetric=(M,v)=>v==null ? NO_VALUE : v.toFixed(M.digits??2)+(M.unit?' '+M.unit:'');
+function metricChip(M, now, was, theory){ const el=document.createElement('span'), b=document.createElement('b'); el.className='metric'; el.dataset.key=M.key; el.title=M.about||'';
+  el.appendChild(document.createTextNode(M.label+' '+(was===undefined ? '' : fmtMetric(M,was)+' → '))); b.textContent=fmtMetric(M,now); el.appendChild(b);
+  if(theory!=null){ const t=document.createElement('span'); t.className='th'; t.textContent='theory '+fmtMetric(M,theory); el.appendChild(t); }
+  return el; }
+function drawAcross(sp){ const ms=metricsOf(), box=$('#across'), key=JSON.stringify([S.modelId, sp.name, ms.map(M=>M.key)]), cat=!!sp.type, vals=S.points.map(P=>P.value);
+  if(S.acrossKey!==key || box.children.length!==ms.length){ S.acrossKey=key; box.textContent='';
+    for(const M of ms){ const d=document.createElement('div'); d.className='mplot'; d.appendChild(mkCanvas(M.label+' against '+(sp.label||sp.name))); box.appendChild(d); } }
+  const xr=cat ? [-0.5, vals.length-0.5] : [vals[0], vals[vals.length-1]], base=S.dataParams||S.params, xlabel=(sp.label||sp.name)+(sp.unit?' ('+sp.unit+')':'');
+  ms.forEach((M,k)=>{ const cv=box.children[k].firstChild, record=[], pts=[], marks=[], th=[];
+    S.points.forEach((P,i)=>{ const run=S.sweepRuns.get(P.value), v=(run && run.data) ? metricValue(M, run.data, P.params) : null, x=cat ? i : P.value;
+      if(v!=null){ pts.push([x,v]); marks.push({ x, y:v, text:sweepTag(sp,P.value)+' · '+M.label+' '+fmtMetric(M,v) }); }
+      if(cat){ const t=theoryValue(M, P.params); if(t!=null) th.push([x,t]); } });
+    if(!cat && typeof M.theory==='function') for(let j=0;j<=THEORY_POINTS;j++){ const x=xr[0]+(xr[1]-xr[0])*j/THEORY_POINTS, t=theoryValue(M, {...base, [sp.name]:x}); th.push([x, t==null ? NaN : t]); }
+    const g=Plot.make(cv, { record }), ys=pts.concat(th).map(p=>p[1]).filter(Number.isFinite);
+    if(!pts.length){ g.note(S.points.every(P=>S.sweepRuns.has(P.value)) ? 'no value at any of these settings' : 'computing…'); cv.__frames=[]; cv.__note=true; return; }
+    const lo=Math.min(...ys), hi=Math.max(...ys), pad=(hi-lo)*ACROSS_PAD || Math.abs(hi)*ACROSS_PAD || 1;
+    g.frame({ x:xr, y:[lo-pad, hi+pad], xlabel, title:M.label+(M.unit?' ('+M.unit+')':''), ...(cat ? { xticklabels:vals.map(v=>fmtVal(sp,v)) } : {}) });
+    if(th.length){ if(cat) g.points(th, { color:Plot.TH.dim, r:5 }); else g.line(th, { color:Plot.TH.dim, dash:[4,3], width:1.4 }); }
+    if(!cat) g.line(pts, { width:1.4 }); g.points(pts, { r:3.4 });
+    if(th.length) g.legend([{ label:'simulated', color:Plot.TH.accent, marker:true }, cat ? { label:'theory', color:Plot.TH.dim, marker:true } : { label:'theory', color:Plot.TH.dim, dash:[4,3] }], { corner:pts[pts.length-1][1]>pts[0][1] ? 'tl' : 'tr' });
+    if(record[0]) record[0].marks=marks; cv.__frames=record; cv.__note=false; }); }
+function drawMetrics(){ const ms=metricsOf(), strip=$('#metrics'), box=$('#across'), pin=S.pins[S.modelId], sp=pin ? null : sweptSpec(), ok=ms.length>0 && !!S.data && !S.simError;
+  strip.hidden=!ok || !!sp; box.hidden=!ok || !sp; if(!ok || sp) strip.textContent=''; if(!ok || !sp){ box.textContent=''; S.acrossKey=null; }
+  if(!ok) return; if(sp){ drawAcross(sp); return; }
+  const p=S.dataParams||S.params; strip.textContent='';
+  for(const M of ms) strip.appendChild(metricChip(M, metricValue(M,S.data,p), pin ? metricValue(M,pin.data,pin.params) : undefined, theoryValue(M,p))); }
 function dropHud(){ for(const h of $('#views').querySelectorAll('.hud')) h.remove(); }
 const mkCanvas=name=>{ const cv=document.createElement('canvas'); cv.setAttribute('role','img'); cv.setAttribute('aria-label',name); return cv; };
 function buildCards(reuse){ const vc=$('#views'), sweep=!!S.sweeps[S.modelId] && !S.pins[S.modelId];
@@ -354,11 +441,15 @@ function resolveSeq(spec, params, data, what){
   const sm=!!(st&&st.length); let len=1; if(!sm && spec.anim){ try{ len=spec.anim.length(params, data); }catch(e){ console.error(`[ccn-sim] anim.length() threw${what}`, {model:S.modelId, error:e}); len=1; } }
   len = sm ? st.length : Math.max(1, (Number.isFinite(len)?Math.floor(len):1) || 1);
   return { stages: sm?st:null, len, max: sm ? Math.max(0,len-1) : len }; }
-const fmtVal=(s,v)=> s.type==='bool' ? (v?'on':'off') : s.type==='enum' ? String((s.options||[])[v]!=null ? s.options[v] : v) : String(+(+v).toFixed(4));
-function pinUi(){ const P=S.pins[S.modelId], b=$('#pinBtn'), line=$('#pinLine'), sw=S.sweeps[S.modelId];
+const fmtVal=(s,v)=> s.type==='bool' ? (v?'on':'off') : s.type==='enum' ? String((s.options||[])[v]!=null ? s.options[v] : v) : String(snap(s,v));
+function sweepUi(){ const sp=S.pins[S.modelId] ? null : sweptSpec(), bar=$('#sweepBar'); bar.hidden=!sp; if(!sp) return;
+  const vals=sweepValues(sp), inp=$('#sweepVals'), own=!!S.sweepVals[S.modelId+'/'+sp.name], inPresets=[...new Set((S.model.presets||[]).map(P=>P.params[sp.name]).filter(v=>v!==undefined))];
+  $('#sweepLabel').textContent='Sweeping '+(sp.label||sp.name)+(sp.unit?' ('+sp.unit+')':'')+':'; inp.hidden=!!sp.type; if(document.activeElement!==inp) inp.value=vals.map(v=>fmtVal(sp,v)).join(', ');
+  $('#sweepEven').hidden=!!sp.type || !own; $('#sweepPresets').hidden=!!sp.type || inPresets.length<2;
+  $('#sweepHint').textContent=(sp.type ? vals.map(v=>fmtVal(sp,v)).join(', ')+'. ' : '')+(vals.length>SWEEP_PANES ? 'The views show '+SWEEP_PANES+' of these '+vals.length+' values; the charts below use all of them. ' : '')+'Its own control is not used while the sweep is on; the other controls move every pane.'; }
+function pinUi(){ const P=S.pins[S.modelId], b=$('#pinBtn'), line=$('#pinLine'); sweepUi();
   b.textContent = P ? 'Unpin' : 'Pin'; b.title = P ? 'Remove the pinned reference' : 'Keep this result as a reference beside every view';
   b.disabled = !P && (!S.data || !!S.simError || S.loading);
-  if(!P && sw){ const sp=(S.model.params||[]).find(q=>q.name===sw); line.hidden=false; const vals=sweepValues(sp); line.textContent='Sweeping '+((sp&&sp.label)||sw)+' from '+fmtVal(sp,vals[0])+' to '+fmtVal(sp,vals[vals.length-1])+': its own slider is not used while the sweep is on. The other sliders move every pane.'; return; }
   if(!P){ line.hidden=true; line.textContent=''; return; }
   const diff=[]; for(const s of (S.model.params||[])){ const a=P.params[s.name], c=S.params[s.name]; if(a!==c) diff.push(`${s.label||s.name} ${fmtVal(s,a)} → ${fmtVal(s,c)}`); }
   const seed=seedValue(); if(P.seed!==seed) diff.push(`seed ${P.seed} → ${seed}`);
@@ -378,8 +469,8 @@ function bindLens(keep, wasPlaying, reuse){ const spec=activeSpec(), key=S.model
   S.resume = (S.simError && live) ? prev : null;
   if(S.simError){ S.stageList=null; S.stageMode=false; S.anim=null; S.length=1; S.maxHead=1; S.head=1; boot=false;
     $('#tbar').classList.toggle('hidden', !S.lensKeys); $('#transport').style.display='none'; $('#tip').textContent='';
-    showProblem('This model could not be simulated with these values.', S.simError+'. Change a control, or fix the model in engine.js; the views come back as soon as it runs.'); return; }
-  S.views=spec.views||[]; buildCards(reuse);
+    drawMetrics(); showProblem('This model could not be simulated with these values.', S.simError+'. Change a control, or fix the model in engine.js; the views come back as soon as it runs.'); return; }
+  S.views=spec.views||[]; buildCards(reuse); drawMetrics();
   $('#tip').textContent = (S.model.lenses&&spec.about) ? spec.about : (spec.stages?'Move a slider, or step through each stage.':spec.anim?'Move a slider; the playhead stays where it is. Play to watch it build.':'Move a slider and watch the views update.');
   const q=resolveSeq(spec, S.dataParams||S.params, S.data, '');
   S.stageList=q.stages; S.stageMode=!!q.stages; S.anim=spec.anim||null; S.length=q.len; S.maxHead=q.max;
@@ -394,6 +485,7 @@ function bindLens(keep, wasPlaying, reuse){ const spec=activeSpec(), key=S.model
   if(prev){ S.head = (prev.stage&&S.stageMode) ? Math.min(prev.head, S.maxHead) : (prev.max>0 ? clamp(prev.head/prev.max,0,1)*S.maxHead : S.maxHead);
     readout(); if(wasPlaying && seq && !reduceMotion && !S.loading && S.head<S.maxHead){ S.playing=true; S.lastT=null; pico(); cancelAnimationFrame(S.rafId); S.rafId=requestAnimationFrame(loop); } else drawAll(); return; }
   S.head = (seq && !reduceMotion) ? 0 : S.maxHead;
+  if(S.anim && !S.stageMode && !S.speedOwn){ const el=$('#spd'); S.speed=clamp(Math.ceil(S.maxHead/AUTOPLAY_S), SPEED.anim.value, SPEED.anim.max); el.value=S.speed; speedUi(); }
   readout(); if(seq && !reduceMotion && !S.loading){ play(); } else { drawAll(); } }
 function uiAt(head, playing, params, stages, n){ const stg = stages ? Math.min(n-1, Math.max(0, Math.floor(head))) : null;
   return { head, playing, params, frac:head-Math.floor(head), stage:stg, stageKey:(stg!=null && stages[stg]) ? stages[stg].key : null, stages, nStages:stages?n:0 }; }
@@ -446,8 +538,8 @@ function pico(){ const b=$('#playBtn'), t=S.playing?'Pause':'Play'; b.title=t; b
 const rangeFill=el=>el.style.setProperty('--fill', clamp((+el.value-+el.min)/((+el.max-+el.min)||1)*100,0,100)+'%');
 function speedUi(){ const el=$('#spd'); rangeFill(el); el.setAttribute('aria-valuetext', (+el.value)+' '+SPEED[S.speedMode||'anim'].unit+' per second'); }
 function setSpeedMode(mode){ if(mode===S.speedMode) return; const c=SPEED[mode], el=$('#spd');
-  S.speedMode=mode; el.min=c.min; el.max=c.max; el.step=c.step; el.value=c.value; S.speed=c.value; speedUi(); }
-function setFontScale(v){ const f=$('#fontScale'); v=clamp(v, +f.min, +f.max); f.value=v; window.__plotFontScale=v; const t=Math.round(v*100)+'%';
+  S.speedMode=mode; S.speedOwn=false; el.min=c.min; el.max=c.max; el.step=c.step; el.value=c.value; S.speed=c.value; speedUi(); }
+function setFontScale(v){ const f=$('#fontScale'); v=clamp(v, +f.min, +f.max); f.value=v; window.__plotFontScale=v; const t=Math.round(v*100)+'%', root=document.documentElement.style; root.setProperty('--ts', v); root.setProperty('--tag-h', Math.round(TAG_H*v)+'px');
   $('#fontScaleVal').textContent=t; f.setAttribute('aria-valuetext', t); rangeFill(f); }
 function staleLink(){ const o=$('#linkOut'); if(o && !o.hidden){ o.hidden=true; o.value=''; } }
 
@@ -464,18 +556,28 @@ $('#pinBtn').onclick=()=>{ const id=S.modelId;
   if(S.pins[id]){ delete S.pins[id]; say('Unpinned.'); }
   else { if(!S.data || S.simError || S.loading) return; delete S.sweeps[id]; for(const b of $('#paramFields').querySelectorAll('.fbtn.sweep')) b.setAttribute('aria-pressed', false);
     S.pins[id]={ params:{...(S.dataParams||S.params)}, seed:S.seed, data:S.data }; say('Pinned. Each view now shows this result beside the live one, on the same axes.'); }
-  pinUi(); if(!S.simError){ buildCards(); drawAll(); } };
+  pinUi(); if(!S.simError){ buildCards(); drawAll(); drawMetrics(); } };
+$('#sweepVals').addEventListener('change',()=>{ const sp=sweptSpec(); if(!sp) return; const vals=parseSweep(sp, $('#sweepVals').value);
+  if(!vals){ say('A sweep needs at least two values inside the range of the control.'); $('#sweepVals').blur(); sweepUi(); return; }
+  $('#sweepVals').blur(); setSweepValues(vals); say('Sweeping '+vals.length+' values.'); });
+$('#sweepEven').onclick=()=>{ setSweepValues(null); say('Sweeping evenly spaced values.'); };
+$('#sweepPresets').onclick=()=>{ const sp=sweptSpec(); if(!sp) return; const vals=parseSweep(sp, (S.model.presets||[]).map(P=>P.params[sp.name]).filter(v=>v!==undefined).join(',')); if(vals){ setSweepValues(vals); say('Sweeping the values of the presets.'); } };
+$('#tryPrev').onclick=()=>{ S.tryAt[S.modelId]=(S.tryAt[S.modelId]||0)-1; buildTry(); };
+$('#tryNext').onclick=()=>{ S.tryAt[S.modelId]=(S.tryAt[S.modelId]||0)+1; buildTry(); };
+const metricsAt=(data,params)=>metricsOf().map(M=>({ key:M.key, label:M.label, unit:M.unit||'', value:metricValue(M,data,params), ...(typeof M.theory==='function' ? { theory:theoryValue(M,params) } : {}) }));
 function download(name, blob){ const a=document.createElement('a'), u=URL.createObjectURL(blob); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u), WAIT.copied); }
 const fileStem=()=>S.modelId+(S.lens?'-'+S.lens:'');
 function savePng(card, vi, name){ const panes=[...card.querySelectorAll('.pane')].filter(p=>p.offsetWidth>0).map(p=>p.querySelector('canvas'));
   const tags=[...card.querySelectorAll('.pane')].filter(p=>p.offsetWidth>0).map(p=>{ const t=p.querySelector('.reftag'); return t?t.textContent:''; }), dpr=panes[0].width/Math.max(1,panes[0].offsetWidth), tagPx=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tag-h'))||0, th=tags.some(Boolean)?Math.round(tagPx*dpr):0;
   const out=document.createElement('canvas'); out.width=panes.reduce((a,c)=>a+c.width,0); out.height=Math.max(...panes.map(c=>c.height))+th;
-  const ctx=out.getContext('2d'); ctx.fillStyle=Plot.TH.surface; ctx.fillRect(0,0,out.width,out.height); ctx.font=`600 ${Math.round(11*dpr)}px ${Plot.TH.font.mono}`; ctx.textAlign='center'; ctx.textBaseline='middle';
+  const ctx=out.getContext('2d'); ctx.fillStyle=Plot.TH.surface; ctx.fillRect(0,0,out.width,out.height); ctx.font=`600 ${Math.round(11*dpr*(window.__plotFontScale||1))}px ${Plot.TH.font.mono}`; ctx.textAlign='center'; ctx.textBaseline='middle';
   let x=0; panes.forEach((c,k)=>{ ctx.drawImage(c,x,th); if(th){ ctx.fillStyle=Plot.TH.ink; ctx.fillText(tags[k], x+c.width/2, th/2); } x+=c.width; });
   out.toBlob(b=>{ if(b){ download(fileStem()+'-'+(vi+1)+'.png', b); say('Saved the view "'+name+'" as an image.'); } else { console.error('[ccn-sim] the browser returned no image for the view', {view:name}); say('The image could not be made.'); } }); }
 $('#dataBtn').onclick=()=>{ if(!S.data) return;
   const plain=(k,v)=> typeof v==='function' ? undefined : ArrayBuffer.isView(v) ? Array.from(v) : (typeof v==='number' && !Number.isFinite(v)) ? String(v) : v;
-  const doc={ app:document.title, model:S.modelId, name:S.model.name, lens:S.lens, seed:S.seed, params:S.dataParams||S.params, source:S.model.source||null, link:stateUrl(), data:S.data, panes:S.refs.map(R=>({ pane:R.tag, params:R.params, data:R.data, ...(R.failed ? {failed:R.failed} : R.pending ? {pending:true} : {}) })) };
+  const doc={ app:document.title, model:S.modelId, name:S.model.name, lens:S.lens, seed:S.seed, params:S.dataParams||S.params, source:S.model.source||null, link:stateUrl(), metrics:metricsAt(S.data, S.dataParams||S.params), data:S.data,
+    panes:S.refs.map(R=>({ pane:R.tag, params:R.params, metrics:metricsAt(R.data, R.params), data:R.data, ...(R.failed ? {failed:R.failed} : R.pending ? {pending:true} : {}) })),
+    sweep:S.points.map(P=>({ value:P.value, metrics:metricsAt((S.sweepRuns.get(P.value)||{}).data, P.params) })) };
   let text; try{ text=JSON.stringify(doc, plain); }catch(e){ console.error('[ccn-sim] the data could not be written as JSON', {model:S.modelId, error:e}); say('The data could not be saved: '+((e&&e.message)||e)); return; }
   download(fileStem()+'.json', new Blob([text], {type:'application/json'})); say('Saved the parameters, seed and data as JSON.'); };
 $('#diceBtn').onclick=()=>{ $('#seedInput').value='seed-'+Math.floor(Math.random()*1e6).toString(36); schedule(); };
@@ -491,7 +593,7 @@ $('#stepBackBtn').onclick=()=>stepBy(-1);
 $('#stepFwdBtn').onclick=()=>stepBy(1);
 $('#scrub').addEventListener('input',()=>{ stopPlayback(); S.head=clamp(+$('#scrub').value,0,S.maxHead); drawAll(); readout(); });
 $('#scrub').addEventListener('change',()=>say(readoutText()));
-$('#spd').addEventListener('input',()=>{ S.speed=+$('#spd').value; speedUi(); });
+$('#spd').addEventListener('input',()=>{ S.speed=+$('#spd').value; S.speedOwn=true; speedUi(); });
 $('#fontScale').addEventListener('input',()=>{ setFontScale(+$('#fontScale').value); redrawAll(); });
 let zt; const onResize=()=>{ clearTimeout(zt); zt=setTimeout(redrawAll,WAIT.resize); };
 addEventListener('resize',onResize); new ResizeObserver(onResize).observe($('#views'));
@@ -502,7 +604,7 @@ addEventListener('keydown',e=>{ const t=e.target, tag=(t&&t.tagName)||''; if(e.m
   if(e.key===' '){ e.preventDefault(); if(S.playing) pause(); else play(); }
   else if(e.key==='ArrowRight'){ e.preventDefault(); stepBy(1); } else if(e.key==='ArrowLeft'){ e.preventDefault(); stepBy(-1); }
   else if(e.key==='Home'){ e.preventDefault(); stopPlayback(); S.head=0; drawAll(); readout(); } else if(e.key==='End'){ e.preventDefault(); $('#toEndBtn').click(); } });
-{ const vc=$('#views'); let hud=null;
+for(const vc of [$('#views'), $('#across')]){ let hud=null;
   const clear=()=>{ if(hud){ hud.remove(); hud=null; } };
   vc.addEventListener('mouseleave',clear);
   vc.addEventListener('mousemove',e=>{ const cv=e.target; if(!cv || cv.tagName!=='CANVAS' || !cv.__frames){ clear(); return; }
@@ -511,7 +613,10 @@ addEventListener('keydown',e=>{ const t=e.target, tag=(t&&t.tagName)||''; if(e.m
     if(!hud || hud.parentNode!==cv.parentNode){ clear(); hud=document.createElement('div'); hud.className='hud'; hud.setAttribute('aria-hidden','true'); hud.innerHTML='<i class="vx"></i><i class="hy"></i><b></b>'; cv.parentNode.appendChild(hud); }
     const xv=f.x[0]+(X-f.px)/f.pw*(f.x[1]-f.x[0]), yv=f.y[0]+(1-(Y-f.py)/f.ph)*(f.y[1]-f.y[0]), sig=(v,span)=>{ const d=Math.max(0, Math.min(6, 2-Math.floor(Math.log10(Math.abs(span)||1)))); return (+v.toFixed(d)).toString(); };
     const [vx,hy,lab]=hud.children; vx.style.left=X+'px'; vx.style.top=f.py+'px'; vx.style.bottom=(r.height-f.py-f.ph)+'px'; hy.style.top=Y+'px'; hy.style.left=f.px+'px'; hy.style.right=(r.width-f.px-f.pw)+'px';
-    lab.textContent=(f.categorical?'':'x '+sig(xv,f.x[1]-f.x[0])+' · ')+'y '+sig(yv,f.y[1]-f.y[0]);
+    const near=(f.marks||[]).map(m=>({ m, d:Math.abs(f.px+(m.x-f.x[0])/((f.x[1]-f.x[0])||1)*f.pw-X) })).sort((a,b)=>a.d-b.d)[0], C=f.cells;
+    const bins=(f.hists||[]).map(H=>{ const i=Math.floor((xv-H.edges[0])/H.binW); return (i>=0 && i<H.counts.length) ? H.counts[i] : null; }).filter(v=>v!=null);
+    let cell=null; if(C){ try{ const v=C.val(clamp(Math.floor((X-f.px)/f.pw*C.nx),0,C.nx-1), clamp(Math.floor((1-(Y-f.py)/f.ph)*C.ny),0,C.ny-1)); if(Number.isFinite(v)) cell=sig(v, v||1); }catch(err){ cell=null; } }
+    lab.textContent = (near && near.d<=SNAP_PX) ? near.m.text : (f.categorical?'':'x '+sig(xv,f.x[1]-f.x[0])+' · ')+'y '+sig(yv,f.y[1]-f.y[0])+(cell!=null ? ' · value '+cell : '')+(bins.length ? ' · bar '+bins.map(v=>sig(v, v||1)).join(' / ') : '');
     const lw=lab.offsetWidth, lh=lab.offsetHeight; lab.style.left=Math.min(r.width-lw-4, X+10)+'px'; lab.style.top=Math.max(2, Y-lh-8)+'px'; }); }
 addEventListener('hashchange',()=>{ const h=parseHash(); if(!h) return;
   if(h.model!==S.modelId) setModel(h.model, h.lens||S.lensMem[h.model]); else if(h.lens && h.lens!==S.lens) switchLens(h.lens); });
@@ -536,6 +641,9 @@ if(!SIM.MODEL_ORDER.length){
   for(const s of (tm.params||[])){ const raw=mine ? Q['p.'+s.name] : null; if(raw==null) continue; const v=coerce(s,raw); if(v!==undefined){ mem[s.name]=v; any=true; } }
   if(any) S.mem[target]=mem;
   if(Q.seed!=null && Q.seed!=='') $('#seedInput').value=Q.seed;
+  if(mine && /^\d+$/.test(Q.q||'')) S.tryAt[target]=+Q.q-1;
+  if(mine && Q.pin==='1'){ const pp=defaultsOf(tm); for(const s of (tm.params||[])){ const raw=Q['pin.'+s.name]; if(raw==null) continue; const v=coerce(s,raw); if(v!==undefined) pp[s.name]=v; } S.bootPin={ params:pp, seed:Q['pin.seed']||DEFAULT_SEED }; }
+  else if(mine && Q.sweep!=null){ const sp=(tm.params||[]).find(s=>s.name===Q.sweep); if(sp){ S.sweeps[target]=sp.name; const vals=Q.sv ? parseSweep(sp, Q.sv) : null; if(vals) S.sweepVals[target+'/'+sp.name]=vals; } }
   S.modelId=startModel; buildModelTabs(); setModel(startModel, startLens); }
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(redrawAll);
 })();

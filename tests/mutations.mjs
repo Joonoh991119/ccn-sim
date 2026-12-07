@@ -4,10 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { args, DEFAULT_TEMPLATE } from './lib/harness.mjs';
 
 export const THRESHOLDS = {
-  total: 54,
-  gateMin: 51,
-  gateBaselineMin: 53,
-  allWithSmoke: 54,
+  total: 62,
+  gateMin: 59,
+  gateBaselineMin: 61,
+  allWithSmoke: 62,
 };
 
 export const MUTATIONS = [
@@ -65,6 +65,14 @@ export const MUTATIONS = [
   ['bundle-no-escape', 'bundle.mjs', "js.replace(/<\\/(script)/gi, '<\\\\/$1')", "js", 'the bundler no longer escapes a closing script tag inside a script (the page would be cut short)'],
   ['bundle-keeps-src', 'bundle.mjs', "if (!src) return `<script>${escScript(inline)}</script>`;", "return all;", 'the bundler leaves the script references in place (the one page would need its sibling files)'],
   ['view-blank', 'examples.js', "g.line(d.fI,{color:T.accent,width:2}); g.points(d.fI,{color:T.accent,r:2.4}); g.vline(d.I,{color:T.pos,dash:[5,4],label:'current I'});", "", 'the f-I view draws axes but no data'],
+  ['question-expect-false', 'examples.js', "expect:[{metric:'err', change:'down'}, {metric:'rt', change:'up'}]}", "expect:[{metric:'err', change:'up'}, {metric:'rt', change:'up'}]}", 'a question expects the error rate to rise where the simulation makes it fall'],
+  ['metric-not-a-number', 'examples.js', "about:'Spikes per second, averaged over the repeats.', value:d=>d.rate}", "about:'Spikes per second, averaged over the repeats.', value:d=>d.nosuch}", 'a metric reads a field simulate() does not return'],
+  ['metric-share-inverted', 'examples.js', "value:d=>d.n1+d.n2 ? 100*d.n1/(d.n1+d.n2) : null}", "value:d=>d.n1+d.n2 ? 100*d.n2/(d.n1+d.n2) : null}", 'the share of trials pool 1 wins counts pool 2'],
+  ['metric-theory-wrong', 'examples.js', "theory:p=>100/(1+Math.exp(2*ddmRatio(p)))}", "theory:p=>100/(1+Math.exp(ddmRatio(p)))}", 'the theory shown beside the error rate drops the factor 2'],
+  ['preset-twin', 'examples.js', "{name:'Easy, c′ = 25%', params:{coh:25, Jc:0.0497, sigma:0.02}", "{name:'Easy, c′ = 25%', params:{coh:0, Jc:0.0497, sigma:0.02}", 'two presets with different names give the same state'],
+  ['when-unknown-control', 'examples.js', "{name:'refrac', label:'Refractory period (toggle)', type:'bool', default:true},", "{name:'refrac', label:'Refractory period (toggle)', type:'bool', default:true, when:{nosuch:1}},", 'a control is shown only while a control that does not exist has a value'],
+  ['plane-saddle-missed', 'modules/ccnlib.js', "kind: det<0 ? 'saddle' : tr<0 ? 'stable' : 'unstable'", "kind: tr<0 ? 'stable' : 'unstable'", 'the phase-plane fixed points are never classed as saddles'],
+  ['attractor-one-trial', 'examples.js', "ATTRACTOR_TRIALS=100,", "ATTRACTOR_TRIALS=1,", 'the attractor example runs one trial, so its shares and mean times are of one trial'],
 ];
 const A = args();
 const SRC = path.resolve(A.opt('--template') || DEFAULT_TEMPLATE);

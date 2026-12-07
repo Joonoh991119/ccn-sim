@@ -7,7 +7,8 @@
     params: [{ name: 'ms', label: 'Time per run', unit: 'ms', min: 0, max: 300, step: 10, default: 0, int: true },
       { name: 'k', label: 'Slope', min: 1, max: 4, step: 1, default: 2, int: true },
       { name: 'j', label: 'Unused', min: 0, max: 1, step: 0.1, default: 0 },
-      { name: 'count', label: 'Count', type: 'enum', options: ['2', '4', '8'], default: 0 }],
+      { name: 'count', label: 'Count', type: 'enum', options: ['2', '4', '8'], default: 0 },
+      { name: 'gain', label: 'Gain', min: 0, max: 1, step: 0.1, default: 0.5, when: { count: 2 } }],
     simulate: p => { const t0 = now(); while (now() - t0 < p.ms) Math.sqrt(t0);
       if (typeof window !== 'undefined') window.__slowRuns = (window.__slowRuns || 0) + 1;
       return { pts: [[0, 0], [1, p.k]] }; },

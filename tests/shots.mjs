@@ -26,9 +26,12 @@ const GALLERY = [
   ['bayes-sweep', '?model=bayes&still=1', async p => { await p.locator('#w_sigma_m .fbtn.sweep').click(); await settle(p); }],
   ['ddm-pin', '?model=ddm&lens=sim&still=1', async p => { await p.locator('#pinBtn').click(); await setField(p, 'A', 2); }],
   ['attractor-source', '?model=attractor&lens=structure&still=1', async p => { await p.locator('#sourceBox > summary').click(); await p.locator('#sourceBox').evaluate(el => el.scrollIntoView()); await settle(p); }],
+  ['ddm-metrics', '?model=ddm&lens=sim&sweep=z&still=1', async p => { await swept(p, 7); }],
+  ['ddm-question', '?model=ddm&lens=sim&still=1', async p => { await p.locator('#tryOpts button').first().click(); await p.locator('#tryBox').evaluate(el => el.scrollIntoView({ block: 'center' })); await settle(p); }],
 ];
 const SETTLE_MS = 900;
 const settle = async p => { await p.waitForFunction(() => !document.querySelector('#views .pane.stale')); await p.waitForTimeout(SETTLE_MS); };
+const swept = async (p, n) => { await p.waitForFunction(k => [...document.querySelectorAll('#across canvas')].some(c => ((c.__frames || [])[0]?.marks || []).length === k), n); await settle(p); };
 const setField = async (p, name, value) => { await p.locator('#f_' + name).fill(String(value)); await p.locator('#f_' + name).press('Enter'); await settle(p); };
 const PAIR = { view: { width: 1180, height: 640 }, scale: 2, text: 1.35, frameMs: 160, stepMs: 1300, holdMs: 1800 };
 const PAIRS = [

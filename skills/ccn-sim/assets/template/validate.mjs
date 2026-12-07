@@ -6,7 +6,7 @@ const HERE = new URL('./', import.meta.url);
 const ARGV = process.argv.slice(2);
 const optOf = f => { const i = ARGV.indexOf(f), v = i >= 0 ? ARGV[i + 1] : undefined; return v !== undefined && !v.startsWith('--') ? v : undefined; };
 const FLAGS = ['--report', '--snapshot', '--against'];
-const MAX_REL_TOL = 0.5, SCAN_LIMIT = 3000, STUB_CANVAS = [600, 400], SNAPSHOT_SEED = 'seed-1';
+const MAX_REL_TOL = 0.5, STUB_CANVAS = [600, 400], SNAPSHOT_SEED = 'seed-1', CHANGES = ['up', 'down', 'same'], QUESTION_SEEDS = ['question-1', 'question-2', 'question-3'], MAX_DIGITS = 8;
 const PROVENANCE = ['paper', 'assumed', 'inferred'];
 let fails = 0, warns = 0;
 const WARNINGS = [];
@@ -105,7 +105,8 @@ const isNum = v => typeof v === 'number' && isFinite(v);
 const allFinite = (v, depth = 0) => {
   if (typeof v === 'number') return isFinite(v);
   if (depth > 6) return true;
-  if (Array.isArray(v) || ArrayBuffer.isView(v)) { const n = Math.min(v.length, SCAN_LIMIT); for (let i = 0; i < n; i++) if (!allFinite(v[i], depth + 1)) return false; return true; }
+  if (ArrayBuffer.isView(v)) { for (let i = 0; i < v.length; i++) if (!isFinite(v[i])) return false; return true; }
+  if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) if (!allFinite(v[i], depth + 1)) return false; return true; }
   if (v && typeof v === 'object') { for (const k in v) if (!allFinite(v[k], depth + 1)) return false; return true; }
   return true;
 };
@@ -172,8 +173,12 @@ function renderModel(m, p, data, { nonEmpty = false } = {}) {
 
 const ID_RE = /^[A-Za-z0-9_-]+$/, NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const RESERVED = id => ['settings', 'sidebar', 'customize', 'upgrade', 'downloads'].includes(id) || /^comment-/.test(id);
+const valueProblem = (sp, k, v) => sp.type === 'bool' ? (typeof v !== 'boolean' ? `'${k}' must be true or false` : null)
+  : sp.type === 'enum' ? ((!Number.isInteger(v) || v < 0 || v >= (sp.options || []).length) ? `'${k}' must be an option index` : null)
+  : (!isNum(v) || v < sp.min || v > sp.max) ? `'${k}' = ${v} is outside [${sp.min}, ${sp.max}]` : (sp.int && !Number.isInteger(v)) ? `'${k}' = ${v} must be a whole number` : null;
+const expectsOf = Qn => Qn.expect === undefined ? [] : Array.isArray(Qn.expect) ? Qn.expect : [Qn.expect];
 function lintModel(key, m) {
-  const bad = [];
+  const bad = [], byName = Object.fromEntries(paramsOf(m).filter(s => s.name).map(s => [s.name, s]));
   if (!m || typeof m !== 'object') return ['not an object'];
   if (m.id !== key) bad.push(`id '${m.id}' differs from its MODELS key '${key}'`);
   if (!ID_RE.test(key)) bad.push(`id '${key}' must use only letters, digits, _ and -`);
@@ -205,16 +210,42 @@ function lintModel(key, m) {
       for (const s of (m.params || [])) if (s && !provOf(s)) bad.push(`param '${s.name}' needs from: 'paper: <where>', 'assumed: <why>' or 'inferred: <how>', each with its reason after the colon (the model declares a source)`); } }
   if (m.presets !== undefined) {
     if (!Array.isArray(m.presets) || !m.presets.length) bad.push('presets must be a non-empty list');
-    else { const byName = Object.fromEntries((m.params || []).filter(s => s && s.name).map(s => [s.name, s])), names = new Set();
+    else { const names = new Set(), base = Object.fromEntries(Object.values(byName).map(s => [s.name, s.default])), full = P => ({ ...base, ...P.params }), same = (a, b) => Object.keys(a).every(k => a[k] === b[k]);
       m.presets.forEach((P, i) => { if (!P || typeof P.name !== 'string' || !P.name.trim()) { bad.push(`preset ${i} has no name`); return; }
         if (names.has(P.name)) bad.push(`preset '${P.name}' is declared twice`); names.add(P.name);
         if (!P.params || typeof P.params !== 'object' || !Object.keys(P.params).length) { bad.push(`preset '${P.name}' sets no parameter`); return; }
-        for (const [k, v] of Object.entries(P.params)) { const sp = byName[k];
-          if (!sp) bad.push(`preset '${P.name}' sets '${k}', which is not a parameter`);
-          else if (sp.type === 'bool') { if (typeof v !== 'boolean') bad.push(`preset '${P.name}': '${k}' must be true or false`); }
-          else if (sp.type === 'enum') { if (!Number.isInteger(v) || v < 0 || v >= (sp.options || []).length) bad.push(`preset '${P.name}': '${k}' must be an option index`); }
-          else if (!isNum(v) || v < sp.min || v > sp.max) bad.push(`preset '${P.name}': '${k}' = ${v} is outside [${sp.min}, ${sp.max}]`);
-          else if (sp.int && !Number.isInteger(v)) bad.push(`preset '${P.name}': '${k}' = ${v} must be a whole number`); } }); } }
+        const twin = m.presets.slice(0, i).find(O => O && O.params && typeof O.params === 'object' && same(full(O), full(P))); if (twin) bad.push(`preset '${P.name}' gives the same state as '${twin.name}', so both light up together`);
+        for (const [k, v] of Object.entries(P.params)) { const sp = byName[k], why = sp ? valueProblem(sp, k, v) : null;
+          if (!sp) bad.push(`preset '${P.name}' sets '${k}', which is not a parameter`); else if (why) bad.push(`preset '${P.name}': ${why}`); } }); } }
+  for (const s of paramsOf(m)) { if (s.when === undefined) continue;
+    if (!s.when || typeof s.when !== 'object' || !Object.keys(s.when).length) { bad.push(`param '${s.name}': when must name another parameter and the value at which this control shows`); continue; }
+    for (const [k, v] of Object.entries(s.when)) { const sp = byName[k]; if (!sp || k === s.name) { bad.push(`param '${s.name}': when names '${k}', which is not another parameter`); continue; }
+      for (const one of [].concat(v)) { const why = valueProblem(sp, k, one); if (why) bad.push(`param '${s.name}', when: ${why}`); } } }
+  const metricKeys = new Set();
+  if (m.metrics !== undefined) {
+    if (!Array.isArray(m.metrics) || !m.metrics.length) bad.push('metrics must be a non-empty list of { key, label, value }');
+    else m.metrics.forEach((M, i) => { if (!M || typeof M.key !== 'string' || !NAME_RE.test(M.key)) { bad.push(`metric ${i} needs key: an identifier (letters, digits, _)`); return; }
+      if (metricKeys.has(M.key)) bad.push(`metric '${M.key}' is declared twice`); metricKeys.add(M.key);
+      if (typeof M.label !== 'string' || !M.label.trim()) bad.push(`metric '${M.key}' has no label`);
+      if (typeof M.value !== 'function') bad.push(`metric '${M.key}' needs value: (data, params) => a number, or null where it does not apply`);
+      if (M.theory !== undefined && typeof M.theory !== 'function') bad.push(`metric '${M.key}': theory must be (params) => a number, or null where it does not apply`);
+      if ((M.unit !== undefined && typeof M.unit !== 'string') || (M.about !== undefined && typeof M.about !== 'string')) bad.push(`metric '${M.key}': unit and about must be text`);
+      if (M.digits !== undefined && !(Number.isInteger(M.digits) && M.digits >= 0 && M.digits <= MAX_DIGITS)) bad.push(`metric '${M.key}': digits must be a whole number from 0 to ${MAX_DIGITS}`); }); }
+  if (m.questions !== undefined) {
+    if (!Array.isArray(m.questions) || !m.questions.length) bad.push('questions must be a non-empty list of { ask, options, answer, set, why }');
+    else m.questions.forEach((Qn, i) => { const at = `question ${i + 1}`;
+      if (!Qn || typeof Qn.ask !== 'string' || !Qn.ask.trim()) { bad.push(`${at} has no ask`); return; }
+      if (!Array.isArray(Qn.options) || Qn.options.length < 2 || !Qn.options.every(o => typeof o === 'string' && o.trim()) || new Set(Qn.options).size !== Qn.options.length) bad.push(`${at} needs options: at least two different answers`);
+      else if (!Number.isInteger(Qn.answer) || Qn.answer < 0 || Qn.answer >= Qn.options.length) bad.push(`${at}: answer must be the index of the right option`);
+      if (typeof Qn.why !== 'string' || !Qn.why.trim()) bad.push(`${at} has no why: the explanation shown after the answer`);
+      for (const [field, needed] of [['set', true], ['from', false]]) { const o = Qn[field]; if (o === undefined && !needed) continue;
+        if (!o || typeof o !== 'object' || !Object.keys(o).length) { bad.push(`${at}: ${field} must set at least one parameter`); continue; }
+        for (const [k, v] of Object.entries(o)) { const sp = byName[k], why = sp ? valueProblem(sp, k, v) : `'${k}' is not a parameter`; if (why) bad.push(`${at}, ${field}: ${why}`); } }
+      if (Qn.lens !== undefined && !(m.lenses && Object.prototype.hasOwnProperty.call(m.lenses, Qn.lens))) bad.push(`${at}: '${Qn.lens}' is not a lens of this model`);
+      for (const e of expectsOf(Qn)) { if (!e || !metricKeys.has(e.metric)) bad.push(`${at}: expect names '${e && e.metric}', which is not a metric of this model`);
+        else if (e.near !== undefined) { if (e.change !== undefined || !isNum(e.near) || !(isNum(e.within) && e.within >= 0)) bad.push(`${at}: expect { near } needs a number and within: how far from it the metric may end, and no change`); }
+        else if (!CHANGES.includes(e.change)) bad.push(`${at}: expect needs change (one of ${CHANGES.join(', ')}) or near (the value the metric ends at)`);
+        else if (e.change === 'same' && !(isNum(e.within) && e.within >= 0)) bad.push(`${at}: expect { change: 'same' } needs within: how far the metric may move`); } }); }
   const lintViews = (where, views) => { if (!Array.isArray(views) || !views.length) { bad.push(`${where} has no views`); return; }
     views.forEach((v, i) => { if (!v || typeof v.draw !== 'function') bad.push(`${where} view ${i} has no draw()`); if (!v || typeof v.title !== 'string' || !v.title.trim()) bad.push(`${where} view ${i} has no title`); }); };
   if (m.lenses) { const keys = Object.keys(m.lenses); if (!keys.length) bad.push('lenses is empty');
@@ -270,17 +301,36 @@ for (const id of usable) {
 console.log('\n--- parameter extremes and presets (simulate stays finite, views still draw, at each control min/max and each preset) ---');
 for (const id of usable) {
   const m = SIM.MODELS[id], base = def(id), bad = []; let draws = 0;
-  const cases = paramsOf(m).flatMap(s => extremesOf(s).map(v => [`${s.name}=${v}`, { ...base, [s.name]: v }])).concat((m.presets || []).map(P => [`preset '${P.name}'`, { ...base, ...P.params }]));
+  const shown = s => Object.fromEntries(Object.entries(s.when || {}).map(([k, v]) => [k, [].concat(v)[0]]));
+  const cases = paramsOf(m).flatMap(s => extremesOf(s).map(v => [`${s.name}=${v}`, { ...base, ...shown(s), [s.name]: v }])).concat((m.presets || []).map(P => [`preset '${P.name}'`, { ...base, ...P.params }]));
   for (const [what, p] of cases) {
     try {
       const d = m.simulate({ ...p }, env('p-' + id + '-' + what.replace('=', ''), p));
       if (!d || typeof d !== 'object') { bad.push(`${what}(no data)`); continue; }
       if (!allFinite(d)) bad.push(`${what}(non-finite data)`);
+      for (const M of (m.metrics || [])) { const v = M.value(d, p), th = M.theory ? M.theory(p) : null; if (!(v === null || isNum(v))) bad.push(`${what}(metric '${M.key}' gave ${v}: a number, or null where it does not apply)`); if (!(th === null || isNum(th))) bad.push(`${what}(the theory of metric '${M.key}' gave ${th})`); }
       const r = renderModel(m, p, d); draws += r.draws; if (!r.good) bad.push(`${what}(views:${r.text.replace(/\s+/g, ' ')}${r.threw.length ? ' — ' + r.threw[0].msg : ''})`);
     } catch (e) { bad.push(`${what}: ${e.message}`); }
   }
   if (bad.length) BROKEN.add(id);
   console.log(`  ${label(m)}[${ok(!bad.length)}]  ${draws} draws` + (bad.length ? '  ' + bad.slice(0, 3).join(' | ') : ''));
+}
+
+{ const asked = usable.filter(id => (SIM.MODELS[id].metrics || []).length || (SIM.MODELS[id].questions || []).length);
+  if (asked.length) console.log(`\n--- metrics and questions (each metric has a value at the defaults; the change each question expects holds on ${QUESTION_SEEDS.length} seeds) ---`);
+  for (const id of asked) {
+    const m = SIM.MODELS[id], base = def(id), bad = [], ms = m.metrics || [], qs = m.questions || [], run = (p, seed) => m.simulate({ ...p }, env(seed, p)); let checked = 0;
+    try { const d = run(base, 'metrics-' + id); for (const M of ms) { const v = M.value(d, base); if (!isNum(v)) bad.push(`metric '${M.key}' has no value at the defaults (${v})`); } } catch (e) { bad.push('metrics at the defaults: ' + e.message); }
+    qs.forEach((Qn, i) => { const ex = expectsOf(Qn), start = { ...base, ...(Qn.from || {}) }, end = { ...start, ...Qn.set };
+      if (!ex.length) { warn(`${id}: question ${i + 1} has no expect, so the gate cannot tell whether its answer is right — add expect: { metric, change: 'up' | 'down' | 'same' } or { metric, near, within }`); return; }
+      checked++;
+      for (const seed of QUESTION_SEEDS) { try { const a = run(start, seed), b = run(end, seed);
+        for (const e of ex) { const M = ms.find(q => q.key === e.metric), va = M.value(a, start), vb = M.value(b, end), near = e.near !== undefined, held = near ? (isNum(vb) && Math.abs(vb - e.near) <= e.within) : isNum(va) && isNum(vb) && (e.change === 'up' ? vb > va : e.change === 'down' ? vb < va : Math.abs(vb - va) <= e.within);
+          if (!held) bad.push(`question ${i + 1}: '${e.metric}' should ${near ? 'end within ' + e.within + ' of ' + e.near : 'go ' + e.change} but went ${va} → ${vb} (seed ${seed})`); } }
+        catch (e) { bad.push(`question ${i + 1}: ${e.message}`); } } });
+    if (bad.length) BROKEN.add(id);
+    console.log(`  ${label(m)}[${ok(!bad.length)}]  ${ms.length} metric${ms.length === 1 ? '' : 's'}` + (qs.length ? `, ${checked} of ${qs.length} question${qs.length === 1 ? '' : 's'} checked` : '') + (bad.length ? '  ' + bad.slice(0, 3).join(' | ') : ''));
+  }
 }
 
 const rel = (a, b) => Math.abs(a - b) / Math.max(1e-300, Math.abs(b));
@@ -289,6 +339,7 @@ const toolkit = {
   SIM, Plot, L: CCNLIB, env, def, rel,
   has: id => !!SIM.MODELS[id] && !(SHADOWED[checkScript] || []).includes(id),
   sim: (id, over, seed) => { if (checkId === id) RAN_OWN.add(id); const p = { ...def(id), ...(over || {}) }; return SIM.MODELS[id].simulate({ ...p }, env(seed, p)); },
+  metric: (id, key, over, seed) => { const M = (SIM.MODELS[id].metrics || []).find(q => q.key === key); if (!M) throw new Error(`model '${id}' declares no metric '${key}'`); return M.value(toolkit.sim(id, over, seed), { ...def(id), ...(over || {}) }); },
   ok: (cond, text) => { nAsserts++; if (checkId) (CHECK_LINES[checkId] = CHECK_LINES[checkId] || []).push([!!cond, text]); console.log(`    ${text}   [${ok(!!cond)}]`); },
   target: (label, paper, got, tol, ref) => { nAsserts++;
     const why = !(typeof ref === 'string' && ref.trim()) ? 'it does not say where in the source the number is (5th argument)' : !(isNum(tol) && tol >= 0) ? 'the tolerance is not a number' : (isNum(paper) && paper !== 0 && tol > Math.abs(paper) * MAX_REL_TOL) ? `a tolerance of ${tol} is more than half of the value ${paper}, so it checks too little` : null;
@@ -456,6 +507,9 @@ const LIBRARY_CHECKS = t => {
     t.ok(r.every(v => Math.abs(v - (0.2 + 0.5 * (0.5 - 0.2))) < 1e-12), 'network: ringStep is one Euler step of τ dr/dt = −r + f(·) (no input: f = 1/2)');
     const one = new Float64Array(8); one[3] = 2.5; const pv = L.network.popVector(one, 8), flat = L.network.popVector(new Float64Array(8).fill(1), 8);
     t.ok(Math.abs(pv.angle - 2 * Math.PI * 3 / 8) < 1e-12 && Math.abs(pv.length - 1) < 1e-12 && flat.length < 1e-12, 'network: popVector decodes a one-unit bump at its angle (length 1 whatever its rate), a flat profile has length 0'); }
+  if (has('plane')) { const f = (x, y) => [x * (1 - x * x), -y], box = [-2, 2], fp = L.plane.fixedPoints(f, box, box), P = L.plane.scan(f, box, box, 5), near = (q, x) => Math.abs(q.x - x) < 1e-6 && Math.abs(q.y) < 1e-6;
+    t.ok(fp.length === 3 && near(fp[0], -1) && near(fp[1], 0) && near(fp[2], 1) && fp.map(q => q.kind).join() === 'stable,saddle,stable', `plane: fixedPoints of dx = x − x³, dy = −y are (−1, 0) stable, (0, 0) saddle, (1, 0) stable (found ${fp.map(q => q.kind).join(', ')})`);
+    t.ok(P.n === 5 && P.speed[2 * 5 + 2] === 0 && P.dx[2 * 5 + 4] === -6 && P.dy[4 * 5 + 2] === -2 && P.max === Math.hypot(6, 2), 'plane: scan samples the flow on an n × n grid (row j, column i at j·n + i) with its speed and the largest speed'); }
   if (has('osc')) { const p = { wEE: 12, wEI: 10, wIE: 10, wII: 2, P: 1, Q: 0, theta: 4, k: 1, tauE: 1, tauI: 2 }, S = x => 1 / (1 + Math.exp(-(x - p.theta) / p.k)), s0 = { E: 0.3, I: 0.2 }, dt = 0.01, o = L.osc.wilsonCowanStep(s0, p, dt);
     t.ok(Math.abs(o.E - (0.3 + dt * (-0.3 + S(12 * 0.3 - 10 * 0.2 + 1)) / 1)) < 1e-12 && Math.abs(o.I - (0.2 + dt * (-0.2 + S(10 * 0.3 - 2 * 0.2 + 0)) / 2)) < 1e-12, 'osc: wilsonCowanStep is one Euler step of the Wilson–Cowan equations'); }
 };

@@ -47,7 +47,11 @@ the choices produce.
   single-cell and population activity, the representation, attractor dynamics. The per-class
   catalogue is `references/levels.md`.
 - **Compare.** A parameter sweep drawn as coloured curves or a heatmap, and a model toggle, are the
-  payoff. The `sweep` button on each numeric field gives every model a one-parameter sweep for free.
+  payoff. The `sweep` button on every control gives each model a one-parameter sweep for free, and a
+  model that declares `metrics` gets each of them plotted against the swept parameter.
+- **Teach.** A number the reader should take away is a declared `metric`, shown as text above the
+  views. A thing the reader should work out is a declared `question`: they answer first, then the
+  page shows the result before and after the change.
 - **Check against the source.** The paper's figures and numbers are not the layout to copy; they
   are the evidence. A model built from a paper declares its `source`, says where each parameter
   comes from, and its check compares numbers from the paper with the simulator (`t.target`).
@@ -138,8 +142,20 @@ mymodel: {
   anim:   { length:(p,data)=> N },              // OPTIONAL continuous playhead: ui.head ∈ [0,N]
   stages: (p,data)=> [ {key,name,about}, … ],   // OPTIONAL instead of anim: process-mode stepper
   lenses: { a:{label,about,views,anim?|stages?}, … },  // OPTIONAL instead of top-level views
+  // OPTIONAL, all of them:
+  metrics:   [ {key:'err', label:'error rate', unit:'%', digits:1, about:'how it is computed',
+                value:(data, p)=> number | null, theory:(p)=> number | null} ],
+  questions: [ {ask:'z doubles. What happens to the error rate?', options:['falls','rises','same'],
+                answer:0, set:{z:2}, from:{}, lens:'sim', why:'because …',
+                expect:{metric:'err', change:'down'}} ],
+  presets:   [ {name:'Fig. 2', params:{sigma:0.5}, note:'where the values come from'} ],
+  source:    { cite, doi, equations:[{text, ref}], deviations:['…'] },   // with from: on every param
 }
 ```
+
+A param may also carry `from:'paper: Table 1'` (or `assumed:`, `inferred:`; required once the model
+has a `source`) and `when:{rule:1}`, which shows the control only while another control has that
+value (a list of values is allowed).
 
 `ui` has eight fields: `head`, `playing`, `params`, `frac` (the fractional part of `head`),
 `stage`, `stageKey`, `stages` and `nStages`. Views decide what `head` means (a trial, a time, an
@@ -153,11 +169,29 @@ iteration). Read `references/architecture.md` for the full contract and runtime.
 - **`stages` is process mode**: a ◀ ▶ stepper with a stage-named readout, for seeing each
   computation in sequence (stimulus → encoding → measurement → likelihood → posterior → estimate).
   Views read `ui.stage`/`ui.stageKey`; `g.flow(ui.stages, ui.stage)` draws the pipeline strip.
+- **`metrics` are the numbers the reader takes away.** Each is one scalar of the whole run
+  (`value(data, params)`, or `null` where it does not apply). The page prints them above the views,
+  as `pinned → now` beside a pinned result, and as one chart per metric against the swept parameter
+  during a sweep; **Save data** writes them. `theory` is the closed form, printed beside the
+  simulated value and drawn as a dashed curve in the sweep chart. A check reads the same definition
+  with `t.metric(id, key, overrides, seed)`. Put a number in a metric, not only in a plot title.
+- **`questions` are predict-then-check.** The reader picks an option; the page pins the starting
+  state (`from` over the defaults), applies `set`, opens `lens`, and shows `why`. `expect` is what
+  makes the answer checked rather than asserted: the gate runs both states on three seeds and
+  requires each named metric to go `up`, `down`, stay the `same` (`within`), or end `near` a value
+  (`within`). A question without `expect` is a warning. Write the wrong options as the
+  misconceptions a reader really has.
+- **`presets` are whole states.** A preset is the defaults with its `params` on top, so the same
+  preset always gives the same screen; two presets that give the same state fail the gate.
 
 **Reproducible and instant.** Use the seedable RNG; for trial-based models seed trial *k* as
 `trialRng(seed, k)` so the player can jump to it and the batch recomputes deterministically.
 `makeRNG`, `gaussian`, `trialRng`, `npdf` are in scope in `engine.js`. Keep `simulate` fast enough
-for every slider move.
+for every slider move. Seed from `env.seed` alone, never from a parameter: with the same noise in
+every condition, a sweep or a pinned comparison shows the effect of the parameter and not of a
+different sample. `env.batch` is `false` when the page or the gate wants the whole result in one
+call (a sweep pane, a pinned state from a link, every gate run); a model that fills its data in
+chunks must then compute it all before returning.
 
 ## The plotting helper `g`
 
@@ -186,6 +220,55 @@ open that family's file for the canonical equations, parameters with their meani
 views and source pointers. Treat these as starting skeletons; adapt them to the user's exact
 equations and compose the small `CCNLIB` functions rather than copying a whole repository. Adding a
 family is an `CCNLIB` sub-object, a `modelbook/<family>.md` and an INDEX row.
+
+## Variations: changing a model in a session
+
+Most requests after the first build are variations: "add a starting bias", "what if the bound
+collapses", "show those three side by side", "what is the mean RT here". Each is a small edit to one
+entry; none needs a new page.
+
+- **Where to edit.** Your own model: its entry in `engine.js`. A shipped example: edit its entry in
+  `examples.js` in place and its check in `examples.checks.mjs`. Copy an example into `engine.js`
+  under a new id only when the original must stay as it is; the copy needs the example's private
+  helper functions too and starts with no check.
+- **A number the user asks for** ("what is the mean RT?"): add a `metric`. It then appears in the
+  strip, beside a pinned result, against any swept parameter and in the saved data. Do not answer
+  with a number you computed outside the page.
+- **A model option** (a bias, a leak, another rule): add it as a parameter of the same entry, an
+  `enum` (or `bool`) whose default is the original model, so nothing changes until the user picks
+  it. Parameters that only one option uses take `when:{option:1}`. Every preset that stands for a
+  paper's figure must name the option's original value, or it silently stops being that figure.
+  Write a check that the original option still gives the original numbers (compare with
+  `--snapshot` / `--against` taken before the edit), one check per new option (a limit that
+  recovers the original, a closed form), and one `deviations` line per option the source does not
+  have. Give the option `from:'assumed: …'`.
+- **Options side by side.** Press `sweep` on the option's control: one pane per option on shared
+  axes, and each metric as a point per option. Do not build a lens that computes every option on
+  every slider move; that multiplies the cost of each move.
+- **A new plane** (a phase plane, a map over two parameters): compute the grid in `simulate()` and
+  draw it with `g.heat`, `g.contour` and `g.field`. For a two-variable system,
+  `CCNLIB.plane.scan` and `CCNLIB.plane.fixedPoints` give the flow, the nullcline data and the
+  fixed points with their stability (`references/plotting.md`, "Phase plane").
+- **A thing to teach**: add a `question` with `expect`.
+- **The user's current screen.** You cannot see the page. Ask for **Copy link**: the link carries the
+  model, lens, parameters, seed, playhead, a pinned result and a sweep with its values.
+
+After each variation run the gate once and look at a screenshot: a text collision or a truncated
+title passes the gate.
+
+## What fits, and what does not
+
+Fits as it is: a model whose whole run takes well under a second and is a function of a handful of
+parameters and a seed: observers, accumulators, single neurons, small rate or spiking networks,
+learning rules over a few hundred trials, mean-field reductions.
+
+Fits with a reduction that you state: a large spiking network (use its mean-field or a small
+instance), a deep network (a toy layer stack that shows the computation, not the trained model), a
+long learning run (`SIM.runChunks`).
+
+Does not fit; say so instead of building a look-alike: fitting a model to the user's data, loading
+a data file, a trained network's real weights, an fMRI or imaging pipeline, anything that needs a
+server, a GPU or a file the page cannot carry.
 
 ## Scaling to a whole paper: screens, conditions and the claim map
 
@@ -223,9 +306,17 @@ You get these without writing code; mention them in the report rather than rebui
 
 - **Links.** `index.html#<model>` or `#<model>-<lens>` opens a screen (the only form a hosted page
   passes through). A query adds state: `?p.<name>=<value>&seed=<seed>`, plus `head=`, `still=1`,
-  `text=`. **Copy link** writes the model, lens, seed and changed parameters (`head=`, `still=1` and
-`text=` are added by hand). Parameters are remembered per model
-  while the page is open. Optional `SIM.APP = {title, tagline}` names the page.
+  `text=`, `pin=1` with `pin.<name>=`, `sweep=<name>` with `sv=<values>`, and `q=<n>`. **Copy link**
+  writes all of it: the model, lens, seed, changed parameters, the playhead (`head=`, or `still=1`
+  at its end), the text size, a pinned result, a sweep and its values, and the open question.
+  Parameters are remembered per model while the page is open. Optional
+  `SIM.APP = {title, tagline}` names the page.
+- **Sweep.** `sweep` on a control shows every view at several of its values on shared axes: four
+  panes, and for a model with `metrics` seven values, each metric plotted against them. The reader
+  can type the values (`0.6, 1, 1.6` or `0:0.25:2`) or take them from the presets. On an `enum` or
+  `bool` control it compares the options.
+- **Reading numbers.** The metric strip; hover on a plot gives the cursor's x and y, the cell value
+  on a heatmap, the bar height on a histogram and the exact point on a sweep chart.
 - **Pin.** Pin keeps the current parameters, seed and data as a reference; every view then shows the
   reference beside the live canvas (stacked on a phone), with one line naming what differs. Unpin
   restores the normal layout.
@@ -244,6 +335,9 @@ must be able to fail: "the output is finite" and `t.ok(true)` are not checks.
 - A model **with a `source`** and no check **fails** the gate; with a check and no `t.target` it
   warns that no number from the source is checked.
 - A model without a `source` and without a check is a counted warning.
+- Every `metric` must give a number at the defaults and a number or `null` at each extreme and
+  preset; every `question` with `expect` must hold on three seeds. A control with `when` is run at
+  its extremes with its condition met.
 - `--report` writes `FIDELITY.md`: per sourced model its equations and references, the parameter
   table with provenance, paper value against simulator value, deviations, and a status
   (`VERIFIED`, `NOT VERIFIED`, `INCONCLUSIVE`), with assumed values and deviations listed as open
@@ -254,7 +348,7 @@ Never loosen, delete or special-case a check to make the gate pass. A failing ta
 model, the transcription or the target is wrong; find out which and say so.
 
 Then run the QC pipeline in `references/gui-qc.md`: the visual checklist (no clipped or overlapping
-text, ceiling and chance lines, accuracy clamped to `[chance, 1]`, units on every axis, legends off
+text, ceiling and chance lines, units on every axis, legends off
 the data, a colorbar on every heatmap, a loading overlay on heavy screens) and an independent
 review (plot readability, concept clarity, and for a model from a paper fidelity to its pages),
 followed by one focused check of the fixes. That file says when the review ends.

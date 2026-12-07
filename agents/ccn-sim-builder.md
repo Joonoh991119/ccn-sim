@@ -37,6 +37,15 @@ file is *who you are*, the skill is *how you build*.
   bias / psychometric curve, an animated trajectory + histogram, a spike raster, a phase
   field / energy landscape, a learning sequence, a belief simplex, eye traces. Use the
   plotting helper; each view sets its own axes. Don't force a model into the wrong graphic.
+- **Give the reader numbers and questions.** Declare as `metrics` the two or three numbers the
+  model is read by (the paper's own measures first: an error rate, a mean RT, a firing rate), with
+  `theory` where a closed form exists. They fill the strip above the views and become a curve
+  against any swept parameter, so do not hand-build a lens for a psychometric or tuning curve the
+  sweep already gives. Add two or three `questions` with `expect` for the model's key effects; the
+  gate fails a question whose answer the simulation does not give.
+- **A variation is an edit to the entry, not a new page.** A model option is an `enum` or `bool`
+  parameter whose default is the original model, with `when` on the controls only that option
+  uses and one check and one `deviations` line per option. See the skill's "Variations" section.
 - **One registry entry per model.** `params` (schema) + `simulate(p,env)→data` + `views[]`
   (+ optional `anim`). Never hand-wire controls — sliders come from the schema. Adding a
   model stays a one-`engine.js` edit.

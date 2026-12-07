@@ -198,5 +198,20 @@
   const attnEntropy = (p) => { let H=0; for(const q of p) if(q>1e-12) H -= q*Math.log(q); return H; };
   const attn = { softmax: attnSoftmax, entropy: attnEntropy };
 
-  global.CCNLIB = { sde, bayes, neuron, decision, rl, psy, efficient, causal, wm, network, osc, belief, vision, attn };
+  const PLANE = { starts:7, iters:40, h:1e-6, tol:1e-9, same:1e-4, flat:1e-14 };
+  const planeScan = (f, x, y, n) => { const dx=new Float64Array(n*n), dy=new Float64Array(n*n), speed=new Float64Array(n*n); let max=0;
+    for(let i=0;i<n;i++) for(let j=0;j<n;j++){ const v=f(x[0]+(x[1]-x[0])*i/(n-1), y[0]+(y[1]-y[0])*j/(n-1)), q=j*n+i; dx[q]=v[0]; dy[q]=v[1]; speed[q]=Math.hypot(v[0],v[1]); if(speed[q]>max) max=speed[q]; }
+    return { n, x:[x[0],x[1]], y:[y[0],y[1]], dx, dy, speed, max }; };
+  const planeJac = (f, a, b) => { const h=PLANE.h, xp=f(a+h,b), xm=f(a-h,b), yp=f(a,b+h), ym=f(a,b-h); return [(xp[0]-xm[0])/(2*h), (yp[0]-ym[0])/(2*h), (xp[1]-xm[1])/(2*h), (yp[1]-ym[1])/(2*h)]; };
+  const planeFixed = (f, x, y) => { const out=[], wx=x[1]-x[0], wy=y[1]-y[0], N=PLANE.starts;
+    for(let i=0;i<N;i++) for(let j=0;j<N;j++){ let a=x[0]+wx*(i+0.5)/N, b=y[0]+wy*(j+0.5)/N, found=false;
+      for(let k=0;k<PLANE.iters;k++){ const v=f(a,b); if(Math.hypot(v[0],v[1])<PLANE.tol){ found=true; break; }
+        const J=planeJac(f,a,b), det=J[0]*J[3]-J[1]*J[2]; if(!isFinite(det) || abs(det)<PLANE.flat) break;
+        a-=(J[3]*v[0]-J[1]*v[1])/det; b-=(J[0]*v[1]-J[2]*v[0])/det; if(!isFinite(a) || !isFinite(b)) break; }
+      if(!found || a<x[0] || a>x[1] || b<y[0] || b>y[1] || out.some(q=>Math.hypot((q.x-a)/wx,(q.y-b)/wy)<PLANE.same)) continue;
+      const J=planeJac(f,a,b), tr=J[0]+J[3], det=J[0]*J[3]-J[1]*J[2]; out.push({ x:a, y:b, kind: det<0 ? 'saddle' : tr<0 ? 'stable' : 'unstable' }); }
+    return out.sort((p,q)=>p.x-q.x || p.y-q.y); };
+  const plane = { scan:planeScan, fixedPoints:planeFixed };
+
+  global.CCNLIB = { sde, bayes, neuron, decision, rl, psy, efficient, causal, wm, network, osc, belief, vision, attn, plane };
 })(typeof window !== 'undefined' ? window : globalThis);

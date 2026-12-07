@@ -52,7 +52,7 @@ directly with `index.html#<model>-<lens>`, or freeze a frame for a screenshot wi
 **Axes & scales:**
 - [ ] Every axis labelled **with units**; reduced-model quantities marked (e.g. "model Hz").
 - [ ] Accuracy / probability panels draw a **ceiling (1.0)** line and a **chance** line (1/nAlt),
-      and the plotted value is **clamped to `[chance, 1]`** — truncate below chance (it's noise).
+      and the plotted value is the one the model gave: a point below chance is noise and stays where it is.
 - [ ] Never two different units on one y-axis (stack panels with a second `g.frame`).
 - [ ] Every heatmap has a `g.colorbar`; category bars use `frame({xticklabels})`.
 - [ ] Swept/animated axes are fixed from the **full** result, so curves grow into place
