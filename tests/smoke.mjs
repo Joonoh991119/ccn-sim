@@ -345,7 +345,7 @@ if (A.flag('--bundle')) { tag = 'bundle';
   const fb = await q.evaluate(() => document.querySelector('#modelTabs [aria-pressed="true"]').dataset.id);
   check('hash-fallback', fb === 'ddm', `#ddm-nosuchlens opens ${fb}`);
   await q.close(); }
-if (!(byId.ddm && byId.lif)) skip(['metric-strip', 'pin-link-round-trip', 'sweep-values', 'hover-a-chart-point', 'sweep-link-round-trip', 'sweep-a-switch', 'hover-a-histogram-bar', 'predict-then-check', 'when-shows-a-control', 'text-size-scales-readouts'], "needs the shipped 'ddm' and 'lif' examples (metrics, questions, a switch)");
+if (!(byId.ddm && byId.lif && byId.attractor)) skip(['metric-strip', 'pin-link-round-trip', 'sweep-values', 'hover-a-chart-point', 'sweep-link-round-trip', 'sweep-a-switch', 'sweep-charts-filled', 'hover-a-histogram-bar', 'predict-then-check', 'when-shows-a-control', 'text-size-scales-readouts'], "needs the shipped 'ddm', 'lif' and 'attractor' examples (metrics, questions, a switch, a slow sweep)");
 else { tag = 'teach'; const q = await newPage(), wait = ms => q.waitForTimeout(ms), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const chips = pg => pg.evaluate(() => [...document.querySelectorAll('#metrics .metric')].map(e => e.dataset.key + ': ' + e.textContent));
   const marksAre = (pg, n) => pg.waitForFunction(k => Math.max(0, ...[...document.querySelectorAll('#across canvas')].map(c => ((c.__frames || [])[0]?.marks || []).length)) === k && !document.querySelector('#views .pane.stale'), n, { timeout: 20000 }).then(() => true, () => false);
@@ -383,6 +383,12 @@ else { tag = 'teach'; const q = await newPage(), wait = ms => q.waitForTimeout(m
 
   await r.goto('about:blank'); await r.goto(pageUrl(T, '?model=lif&sweep=refrac&still=1')); const dBool = await marksAre(r, 2), s6 = await sweepState(r), valsHidden = await r.evaluate(() => document.getElementById('sweepVals').hidden);
   check('sweep-a-switch', dBool && s6.bar && valsHidden && all(s6.panes, 2) && new Set(s6.tags).size === 2, `?sweep=refrac on a switch: one pane per state (${s6.tags.join(' | ')}) and one chart point per state`);
+
+  await r.goto('about:blank'); await r.goto(pageUrl(T, '?model=attractor&sweep=coh&sv=0,8,25&still=1')); const dSlow = await marksAre(r, 3), s7 = await sweepState(r);
+  await r.setViewportSize({ width: 900, height: VIEWPORT.height }); await r.waitForTimeout(500);
+  const fit = await r.evaluate(() => [...document.querySelectorAll('#across canvas')].every(c => { const f = (c.__frames || [])[0]; return f && f.px + f.pw <= c.getBoundingClientRect().width + 1; }));
+  await r.setViewportSize(VIEWPORT);
+  check('sweep-charts-filled', dSlow && all(s7.panes, 3) && s7.charts.length > 0 && s7.charts.some(n => n === 3) && fit, `a sweep of three values whose runs take longer than one task: the charts fill as the panes do (${s7.charts.join(', ')} points), and after the window narrows they are redrawn to fit`);
 
   await r.goto('about:blank'); await r.goto(pageUrl(T, '?model=ddm&lens=sim&still=1')); await r.waitForTimeout(500);
   const hist = await r.evaluate(() => { for (const c of document.querySelectorAll('#views canvas')) { const f = (c.__frames || []).find(q => (q.hists || []).length); if (f) { const b = c.getBoundingClientRect(), H = f.hists[0], i = H.counts.indexOf(Math.max(...H.counts)), xv = H.edges[0] + (i + 0.5) * H.binW; return { x: b.left + f.px + (xv - f.x[0]) / (f.x[1] - f.x[0]) * f.pw, y: b.top + f.py + f.ph / 2, top: Math.max(...H.counts) }; } } return null; });

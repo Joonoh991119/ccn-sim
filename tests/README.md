@@ -11,7 +11,7 @@ node tests/run.mjs --browser    # ... plus the headless-Chrome smoke test
 
 | File | What it proves | Needs |
 |---|---|---|
-| `baseline.mjs` | The 21 shipped examples behave as they did at v1.21.1: same parameter ids, ranges and defaults; the same numbers out of `simulate()` at defaults and at every control's min and max; the same drawing through the real `plot.js` (draws are recorded at default parameters only, at the start and end of the playhead; a drawing error that only shows away from the defaults is not caught here). | Node |
+| `baseline.mjs` | The 21 shipped examples behave as they did at v2.2.0, and 20 of them as at v1.21.1: same parameter ids, ranges and defaults; the same numbers out of `simulate()` at defaults and at every control's min and max; the same drawing through the real `plot.js` (draws are recorded at default parameters only, at the start and end of the playhead; a drawing error that only shows away from the defaults is not caught here). | Node |
 | `mutations.mjs` | The gate bites: 62 deliberate wrong-math or broken-app edits, each of which some layer must catch. | Node |
 | `bare-app.mjs` | The template works without its examples: with none it fails clearly (gate) and shows an empty state (page); the minimal model and check in the template README are real code; deleting one example leaves the gate green; a model of yours with an example's id hides that example and its check with a warning; `env.params` reaches `simulate()` in the gate as on the page; a throw for one seed only, and two `#model-lens` links that collide, fail the gate; `bundle()` inlines an unquoted `<script src=…>` and `bundleProblems()` reports a relative CSS `url()`. | Node (+ Playwright with `--pw`) |
 | `docs-check.mjs` | The docs say what the code is: model and family counts equal the registry and the modelbook INDEX; every CCNLIB block and function named exists; every path named in the skill, command and agent files exists; vendored files use `${CLAUDE_PLUGIN_ROOT}` and the literal `ccn-sim:` only in the two command names; description lengths; one plugin version field. | Node |
@@ -23,15 +23,22 @@ node tests/run.mjs --browser    # ... plus the headless-Chrome smoke test
 | `fixtures/heavy.js` | A model that fills in through `SIM.runChunks`, so the async path has a test; `?p.fail=1` makes a later chunk throw. | |
 | `fixtures/slow.js` | A model whose `simulate()` takes a set number of milliseconds and counts its runs, so a sweep of a heavy model has a test; its `enum` has labels made of digits. | |
 | `fixtures/broken.js` | A model whose `simulate()` throws or returns nothing on demand, so the error display has a test. | |
-| `baseline/v1.21.1.json` | The reference digests. | |
+| `baseline/v2.2.0.json` | The reference digests. | |
+| `baseline/v1.21.1.json` | The first reference. Every example except the corrected one must still match it. | |
 
 ## The baseline
 
-`baseline/v1.21.1.json` was captured **once**, from a pristine `git archive 4517c70` (v1.21.1), never
+`baseline/v2.2.0.json` was captured **once**, from a pristine `git archive 86c4ff5` (v2.2.0), never
 from a working tree. For each model it stores the parameter schema, a digest of every number
 `simulate()` returns (FNV-1a over `toPrecision(10)`, seed `seed-1`, `batch:false`) at defaults and at
 each control's two extremes (183 cases), and a digest of the canvas op stream of every view at the
-start and end of its playhead (172 draws).
+start and end of its playhead (176 draws).
+
+It replaces `baseline/v1.21.1.json` (`git archive 4517c70`), which stays in the tree. 2.2.0 corrected
+how the attractor example decides a trial (see `CHANGELOG.md`), so that example's `simulate()`
+digests differ. `baseline.mjs` names it in `EARLIER` and fails if the `schema` or `simulate` section of
+any other example differs between the two files: a new reference cannot quietly move a model that
+was not corrected.
 
 ```bash
 node tests/baseline.mjs --check              # schema + simulate + draw
@@ -44,7 +51,8 @@ Rules:
 
 - The `schema` and `simulate` sections never change. A difference there is a behaviour change of a
   shipped model; if it is a correction of a real error, say so in the commit and the release notes
-  with the evidence, and capture a new reference file under a new name.
+  with the evidence, capture a new reference file under a new name, and add the old file with the
+  corrected model ids to `EARLIER` in `baseline.mjs`.
 - The `draw` section changes only in a commit that deliberately changes how something is drawn.
   Re-record it with `--write-draw` in that same commit and say so in the message.
 - Digests use ten significant digits, not bit-equality: the last digits of `Math.exp`, `Math.sin`
@@ -62,9 +70,10 @@ the source fails the run, so the table cannot rot silently.
 
 ## The evals
 
-`evals/` holds five cases for `claude plugin eval`: two builds graded by the files they leave
-(`build-lif-explorer`, `from-notes-ground-truth`), two trigger cases and one near miss that must
-not load a skill. They run real Claude sessions, so they cost money and are not part of
+`evals/` holds six cases for `claude plugin eval`: two builds graded by the files they leave
+(`build-lif-explorer`, `from-notes-ground-truth`), one variation of a shipped example
+(`vary-ddm-option`: an option that is off by default, a metric and a question, all in the one entry),
+two trigger cases and one near miss that must not load a skill. They run real Claude sessions, so they cost money and are not part of
 `tests/run.mjs`. Against an installed copy:
 
 ```bash
@@ -72,7 +81,8 @@ claude plugin eval ccn-sim@joonoh-modeling --runs 1 --ablation none -j 2 \
   --allow-tools Bash Write Edit --no-publish --max-cost-usd 12 --report eval-report.html
 ```
 
-On 2.1.1 this took 341 s and $3.38, and all five cases passed. Leave out `--runs 1` for the
+On 2.1.1 this took 341 s and $3.38, and all five cases of that time passed. `vary-ddm-option` was
+added in 2.2.0 and has not been run. Leave out `--runs 1` for the
 default three runs per case, and `--ablation none` to add a run without the plugin for comparison.
 
 ## The browser smoke
@@ -114,7 +124,8 @@ What it checks, on every model and lens (61 screens for the shipped template):
   saved file, and the readouts growing with the text size;
 - **sweep values**: seven values and at most four panes for a model with metrics, a typed list, a
   typed `from:step:to` range, "even", a switch swept by link, and a hover that reads a chart point
-  or a histogram bar;
+  or a histogram bar; the charts filled when every value is a pane and the runs are slow, and
+  redrawn when the window narrows;
 - **links**: a pinned result and a sweep with its values survive **Copy link** into a new page;
 - **Predict, then check**: no answer before a choice, the right option marked after it, the start
   pinned and the change applied, the next question, and the question kept by the link;

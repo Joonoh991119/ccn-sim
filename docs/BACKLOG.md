@@ -1,11 +1,16 @@
-# Backlog: models not built yet
+# Backlog
+
+Two lists: [interface work not done yet](#interface-work-not-done-yet), as of 2.2.0, and the
+canonical models not built yet, which follow.
+
+## Models not built yet
 
 Canonical models that ccn-sim does not ship yet. Each entry names the original paper, the
 [modelbook](../skills/ccn-sim/references/modelbook/INDEX.md) family it would join, and the views that would make it
 intuitive. To build one, run `/ccn-sim:from-paper` on the paper, then add the finished entry to
 `examples.js` with a check in `examples.checks.mjs`. Remove the row here in the same pull request.
 
-## Learning & reinforcement
+### Learning & reinforcement
 
 | Model | Family · library | Views to build | Original paper |
 |---|---|---|---|
@@ -17,7 +22,7 @@ intuitive. To build one, run `/ccn-sim:from-paper` on the paper, then add the fi
 | **Volatility & learning rate** | belief-tracking · `belief` | reward stream with stable / volatile blocks; learning rate tracking volatility | Behrens et al. (2007) |
 | **Hierarchical Gaussian filter** | belief-tracking · `belief` | three-level beliefs over trials; precision-weighted prediction errors | Mathys et al. (2011) |
 
-## Perception & inference
+### Perception & inference
 
 | Model | Family · library | Views to build | Original paper |
 |---|---|---|---|
@@ -26,13 +31,13 @@ intuitive. To build one, run `/ccn-sim:from-paper` on the paper, then add the fi
 | **Divisive normalization** | psychophysics · `psy` | contrast response with and without the normalization pool; cross-orientation suppression | Carandini & Heeger (2012) |
 | **Normalization model of attention** | psychophysics · `psy` | stimulus drive, attention field, suppressive drive, population response; contrast-gain vs response-gain | Reynolds & Heeger (2009) |
 
-## Decision
+### Decision
 
 | Model | Family · library | Views to build | Original paper |
 |---|---|---|---|
 | **Leaky competing accumulator** | decision-circuits · `decision` | accumulators racing with leak and inhibition; RT distributions; primacy vs recency | Usher & McClelland (2001) |
 
-## Networks & plasticity
+### Networks & plasticity
 
 | Model | Family · library | Views to build | Original paper |
 |---|---|---|---|
@@ -41,12 +46,77 @@ intuitive. To build one, run `/ccn-sim:from-paper` on the paper, then add the fi
 | **Oja's rule** | network · `network` | weight vector converging to the first principal component of the input cloud | Oja (1982) |
 | **Grid-cell continuous attractor** | network · `network` | connectivity first; activity bump lattice; path integration error vs noise | Burak & Fiete (2009) |
 
-## Neurons
+### Neurons
 
 | Model | Family · library | Views to build | Original paper |
 |---|---|---|---|
 | **Hodgkin–Huxley** | spiking-neurons · `neuron` | V(t) with m, h, n gates; ionic currents per spike; f–I curve and refractoriness | Hodgkin & Huxley (1952) |
 | **Izhikevich neuron** | spiking-neurons · `neuron` (`izhStep` exists) | (a, b, c, d) presets: regular, bursting, chattering, fast-spiking; the (v, u) phase plane | Izhikevich (2003) |
+
+## Interface work not done yet
+
+Left open by 2.2.0. Each item says what a reader or a session cannot do today. Older open items are
+under "Known and not done" in [CHANGELOG.md](../CHANGELOG.md) (2.1.2 and 2.1.0); they are not
+repeated here.
+
+### Teaching
+
+| Item | Today | What it would take |
+|---|---|---|
+| **Metrics and questions for the other 13 examples** | 8 of 21 examples declare them (ddm, compare, attractor, wm, lif, sir, hopfield, kuramoto) | per example: two or three `metrics`, two or three `questions` with `expect`; the gate checks them |
+| **Numeric answers** | a question is multiple choice | an answer typed as a number, right within a tolerance the question declares |
+| **A lesson as a sequence** | each question is one change from a start state; a lesson is a list of copied links kept outside the page | a `lesson:[…]` of steps (state, text, question) with next and back, and a link to a step |
+| **Controls hidden for a lesson** | every control is always shown | a link or a lesson step that names the controls to show |
+| **Text size on the rail** | the Text size control scales the plots, tags, strips and readouts; the rail keeps its size | `--ts` on the rail's font sizes, and a check at 400 px |
+| **Annotations over shared axes** | a view's own text in data coordinates can land on the bars once a pin or a sweep shares the bar scale (seen on the ddm histogram: "2,000 trials, error …") | place such text in frame coordinates, or let `g.text` take a corner |
+
+### Varying a model in a session
+
+| Item | Today | What it would take |
+|---|---|---|
+| **`variants` / `extends`** | a model option is an `enum` or `bool` parameter of the same entry, with `when` on its controls | decide whether a second entry that reuses another's `simulate` is worth a field; the variation trial found the parameter route enough |
+| **Links by label** | a link writes an `enum` as its option index, so reordering options changes old links | write the label, read both |
+| **`g.bars` in data units** | bars are drawn to 96% of the frame height; `plotting.md` says how to put a curve on them | an option that draws counts or densities on the frame's y axis |
+| **`--against` per field** | the snapshot is one digest of everything `simulate()` returns, so a new field reads as a change | digest per top-level field and report which fields moved |
+| **Click a point of a sweep chart** | hovering reads it | a click sets the swept control to that value and turns the sweep off |
+| **The agent cannot see the page** | it works from **Copy link** and a screenshot | nothing in the template; a note in the skill is there |
+| **The attractor phase plane has S1 on the horizontal axis** | Wong & Wang (2006) Fig. 4B has S2 there | swap the axes of the Landscape view and of `docs/pair-attractor.gif`, after checking the figure against the page image |
+
+### Found by the review of 2.2.0 and not fixed
+
+One independent reviewer read commit `86c4ff5` and reproduced each of these on a copy. Three of its
+findings were fixed in 2.2.0 (see the changelog). The rest are below as the reviewer reported them;
+they were not run again by the maintainer session.
+
+| Item | Reported | What it would take |
+|---|---|---|
+| **A question can be wrong on the reader's seed** | the gate runs each `expect` on three fixed seeds, the page answers with the seed on screen. Hopfield question 1 (`overlap` near 0 within 0.5) failed on 29 of 400 seeds, and on 6 of them the page said "Right … ends far from the target" beside `1.00 → 1.00`. Kuramoto question 1 (`r` near 0.2 within 0.15) failed on 19 of 150 seeds, where r ended below 0.05: there the `expect` is set too tightly | run `expect` on more seeds including the page's default; make the two questions robust (more trials, or an expectation that does not depend on one sample); let the page say when the result on screen does not show the effect |
+| **An `expect` that cannot fail** | `{near:0, within:1e12}`, a `set` equal to the start state, and an `answer` that contradicts the `expect` all pass | require `set` to change the start, bound `within`, and tie each option to the change it claims |
+| **`when` that can never show** | a cycle of two `when`s, `when:{mode:[]}`, a value the slider's step cannot reach, and two presets that differ only in a hidden control all pass | reject an empty list and an unreachable value; compare preset twins over the visible parameters |
+| **`plane.fixedPoints` and degenerate points** | a centre is labelled `unstable`; a line of fixed points comes back as several `stable` points; a double root as three; tolerances are absolute, so a flow scaled by 1e-8 loses its fixed points | a `centre` / `degenerate` kind when the trace or determinant is within tolerance, and tolerances scaled to the flow |
+| **More than 12 sweep values** | `0:0.1:2` keeps the 12 lowest values and says only "Sweep ready." | thin evenly over the range, or refuse with a message |
+| **A sweep with a hidden control** | a swept control that `when` then hides takes its sweep button with it; the only way out is Pin | an off button in the sweep bar |
+| **The live run during a sweep** | one slider move with a 12-value sweep costs 13 runs: the live one is made at the swept control's own value and is not shown; if it throws, the whole sweep is replaced by the error | skip the live run while a sweep is on |
+| **A parameter named `seed`** | `pin.seed` in a link then carries the parameter, not the pinned seed | reserve the name in the gate's lint |
+| **The hash after a question changes lens** | the address bar keeps the old lens | write the hash in `answerTry` |
+| **`theory` on a whole-number control** | the dashed curve is evaluated between the integers; a theory that throws there logs an error per point | evaluate at the control's steps |
+| **Metrics away from the tested points** | a metric is checked at the defaults, both ends of each control and the presets; a NaN or a throw in between passes and the page shows a missing point | sample a few interior values per control |
+
+### Hosting and scale
+
+| Item | Today | What it would take |
+|---|---|---|
+| **A hosted single file keeps only `#model-lens`** | the query part of a link (parameters, pin, sweep, question) is lost where the host drops it | the same state written into the hash |
+| **A long sweep on a heavy model** | up to 12 runs on the main thread, one per task | a worker, or a cap that depends on the time of one run |
+
+### Evidence and evals
+
+| Item | Today | What it would take |
+|---|---|---|
+| **Sources for 18 examples** | ddm, attractor and wm carry `source`, `from` and presets; wm has no `t.target` and reads `INCONCLUSIVE` | each example's paper pages |
+| **`evals/vary-ddm-option`** | written, not run | `claude plugin eval` (see `tests/README.md`); it costs money |
+| **Eval pass rates** | one run per case on 2.1.1 | three runs per case and an arm without the plugin |
+| **The survey behind 2.2.0** | its strongest source for predict-then-reveal (Kim, Reinecke & Hullman 2017) was read as an abstract only | read the paper before citing an effect size |
 
 ## References
 

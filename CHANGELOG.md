@@ -84,6 +84,8 @@ shipped example, the attractor network, changes its numbers; the reason is below
   noise term. A pool wins a trial when it ends at or above 15 Hz while the other ends below; the
   decision time is when the winner first reached 15 Hz. This rule is not the paper's and is listed
   under the example's deviations.
+- **The seed no longer depends on coherence.** The trial's noise was seeded with the seed and the
+  coherence together, so a sweep or a pin over coherence also changed the noise.
 - **A hundred trials.** `simulate()` now runs 100 trials (`trialRng(seed, n)`; trial 0 is the one
   drawn), so the page can show how often each pool wins and when: at the defaults pool 1 wins 88%
   of the decided trials, the mean decision time is 0.484 s and 96% of trials have a winner. A new
@@ -91,6 +93,20 @@ shipped example, the attractor network, changes its numbers; the reason is below
 - **Landscape lens.** It was a heatmap of flow speed. It is now the state plane: unit arrows, the
   two nullclines, the fixed points marked stable or saddle, and the trial's path. The paper's Fig.
   4B has S2 on the horizontal axis; this view has S1 there.
+
+### Fixed after the review of this release
+
+One independent reviewer read the first commit of 2.2.0 (`86c4ff5`). Three of its findings were
+confirmed and fixed; the others are listed in `docs/BACKLOG.md`.
+
+- **Sweep charts stayed on "computing…"** when a sweep had four values or fewer and its runs did not
+  fit one task (for example `?model=attractor&sweep=coh&sv=0,8,25`): the charts were redrawn only
+  after a value that has no pane. They are now redrawn after every run.
+- **Sweep charts were not redrawn** when the window, the text size or the fonts changed, so a hover
+  read the wrong point afterwards.
+- **`CCNLIB.plane.fixedPoints` dropped a fixed point on the edge of the box** (the origin of two
+  competing populations on [0, 2]²), because Newton's method ends a rounding error outside it. The
+  box test now has a tolerance and the point is clamped; the gate checks this case.
 
 ### Also changed
 
@@ -105,10 +121,15 @@ shipped example, the attractor network, changes its numbers; the reason is below
 
 - `tests/smoke.mjs`: ten new checks (metric strip, pinned and swept links, typed sweep values, a
   swept switch, hover on a chart point and a histogram bar, the question box, `when`, readouts at
-  a larger text size). 52 checks pass on 61 screens.
+  a larger text size), and one more after the review (charts filled after slow runs and redrawn on
+  resize). The full run (`tests/run.mjs --browser`) passes 57 smoke checks on 61 screens.
 - `tests/mutations.mjs`: 62 deliberate errors (8 new: a false `expect`, a metric that reads a
   missing field, a share that counts the other pool, a wrong `theory`, two presets with one state,
   a `when` on a missing control, saddles never found, one trial instead of a hundred).
+- `tests/baseline.mjs` reads `v2.2.0.json` and also fails if any example other than the corrected
+  one differs from `v1.21.1.json` in its parameters or its `simulate()` numbers.
+- `evals/vary-ddm-option` is new: a variation of a shipped example, graded by the entry it leaves.
+  It has not been run.
 - `docs/shots/` and the three pair GIFs were regenerated; `ddm-metrics.png` and `ddm-question.png`
   are new.
 

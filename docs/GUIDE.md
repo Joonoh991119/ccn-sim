@@ -500,7 +500,7 @@ ccn-sim/
 ├── .claude-plugin/              plugin.json (holds the version) + marketplace.json (the repo root is both)
 ├── CHANGELOG.md, MIGRATION.md   release notes; a handoff for whoever maintains the plugin next
 ├── docs/                        this guide, BACKLOG.md; README figures (pair-*.gif from tests/pairs.py and papers/, flow.drawio.png editable in draw.io), shots/
-├── evals/                       five eval cases for `claude plugin eval` (how to run them: tests/README.md)
+├── evals/                       six eval cases for `claude plugin eval` (how to run them: tests/README.md)
 ├── scripts/scaffold.mjs         copies the template into a folder (refuses one that is not empty; --bare)
 ├── tests/                       developer checks (never shipped in a generated app)
 ├── agents/

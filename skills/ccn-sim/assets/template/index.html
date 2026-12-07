@@ -382,7 +382,7 @@ const sweepOwed=()=>S.refs.find(R=>R.pending) || (metricsOf().length ? S.points.
 function pumpSweep(){ const mine=++S.pump, key=S.sweepKey;
   const step=()=>{ if(mine!==S.pump || key!==S.sweepKey) return; const R=sweepOwed(); if(!R) return;
     const run=sweepRun(R.params); S.sweepRuns.set(R.value, run);
-    if(R.pending){ Object.assign(R, sweepPane(activeSpec(), R.params, run)); dropHud(); drawAll(); } else drawMetrics();
+    if(R.pending){ Object.assign(R, sweepPane(activeSpec(), R.params, run)); dropHud(); drawAll(); } drawMetrics();
     if(sweepOwed()) setTimeout(step, 0); else say('Sweep ready.'); };
   if(sweepOwed()) setTimeout(step, 0); }
 function haltSweep(){ if(sweepOwed()) S.pump++; }
@@ -516,7 +516,7 @@ function drawAll(){ const ui=liveUi(), compare=S.refs.length>0, sweep=compare &&
     const shared=sharedAxes(lists); if(!shared) continue;
     if(!sweep) drawOne(i, S.canvases[i], S.data, ui, 'view', shared);
     S.refs.forEach(R=>drawRef(i, R, shared)); } }
-function redrawAll(){ drawAll(); }
+function redrawAll(){ drawAll(); drawMetrics(); }
 let rt; function schedule(){ clearTimeout(rt); staleLink(); haltSweep(); rt=setTimeout(()=>{ if(!S.suppress) recompute(true); }, WAIT.simulate); }
 
 function loop(now){ if(S.lastT==null) S.lastT=now; const fdt=Math.min(0.1,(now-S.lastT)/1000); S.lastT=now;

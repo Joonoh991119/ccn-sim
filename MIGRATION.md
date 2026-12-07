@@ -13,6 +13,15 @@ To get the new page (sweep, shared-axis Pin, presets, the fidelity report) in an
 copy `index.html`, `plot.js`, `validate.mjs` and `page.mjs` from the new template over the app's own;
 `engine.js` and `engine.checks.mjs` are yours and stay.
 
+From 2.1 to 2.2: `/plugin marketplace update joonoh-modeling`, then `/plugin update ccn-sim@joonoh-modeling`
+and restart. Existing apps keep working. To get the new page (metrics, the question box, typed sweep
+values, links that carry a pin or a sweep, the phase-plane helpers) in an app made earlier, copy
+`index.html`, `plot.js`, `validate.mjs`, `page.mjs` and `modules/ccnlib.js` from the new template over
+the app's own; `engine.js` and `engine.checks.mjs` stay. Two things then behave differently in that
+app. A preset is a whole state: it sets every parameter it does not name back to its default, so a
+preset that relied on the values already on screen must now name them. And the gate fails two
+presets that give the same state, and reads whole arrays for non-finite values.
+
 A self-contained handoff so a new session (any agent or person) can pick up work on the plugin
 without re-deriving its state. Paste the **Resume prompt** into a fresh session, or just read this
 file. What changed in each release is in [CHANGELOG.md](CHANGELOG.md).
@@ -26,11 +35,15 @@ file. What changed in each release is in [CHANGELOG.md](CHANGELOG.md).
 > parameterised model into an interactive explorer. **Philosophy:** replicate a model faithfully,
 > illuminate it from the angles that fit its *class* (structure first where there is structure), and
 > let the user compare what changes across parameter and model choices; not a pixel-match of a
-> figure, not one universal pipeline. The template ships **21 worked models**. Before editing, read
+> figure, not one universal pipeline. The template ships **21 worked models**. A model can also
+> declare `metrics` (numbers shown above the views and against a swept control) and `questions`
+> (predict, then check), and a request to vary a model is an edit to its one entry (`SKILL.md`,
+> "Variations"). Before editing, read
 > `skills/ccn-sim/references/architecture.md` (the contract and the gate). Run
 > `node validate.mjs` in the template and `node tests/run.mjs` at the root, and keep both green
 > before committing. A researcher's models go in `engine.js`; the worked examples are in
-> `examples.js`; never hand-wire UI. Keep README prose free of emojis. Continue with: <the next task>.
+> `examples.js`; never hand-wire UI. Keep README prose free of emojis. Open work is in
+> `docs/BACKLOG.md`. Continue with: <the next task>.
 
 ---
 
@@ -61,7 +74,7 @@ ccn-sim/
       validate.mjs      the gate
       bundle.mjs        optional: the app as one self-contained page
   tests/                            # developer checks; never shipped inside a generated app
-  evals/                            # authored eval cases for `claude plugin eval` (not run yet)
+  evals/                            # six eval cases for `claude plugin eval` (five ran on 2.1.1; see tests/README.md)
 ```
 
 `skills/ccn-sim/`, `skills/paper-to-sim/`, `commands/scaffold.md`, `commands/from-paper.md` and
@@ -76,8 +89,9 @@ the two command names.
 One `MODELS` entry plus its id in `MODEL_ORDER`: `params` (sliders, `type:'bool'`, `type:'enum'`),
 `simulate(p,env)→data` (pure, runs in Node) and `views[]`, or
 `lenses:{angle:{label,about,views,anim?|stages?}}` for several angles on one `simulate()`.
-`anim:{length}` is a continuous playhead; `stages` is the process-mode stepper. Full detail in
-`references/architecture.md`.
+`anim:{length}` is a continuous playhead; `stages` is the process-mode stepper. Optional:
+`metrics`, `questions`, `presets` (whole states), `source`, and on a parameter `from` and `when`.
+Full detail in `references/architecture.md`.
 
 ## The 21 shipped models
 
@@ -98,7 +112,7 @@ claude plugin validate .
 ```
 
 - The gate must pass at every commit and may only get stricter.
-- `tests/baseline/v1.21.1.json` locks the numbers and drawing of the 21 examples. A difference in its
+- `tests/baseline/v2.2.0.json` locks the numbers and drawing of the 21 examples (20 of them still as in `v1.21.1.json`). A difference in its
   schema or simulate sections is a behaviour change: allowed only as a verified correction, with the
   evidence in the commit and in CHANGELOG.md. The draw section is re-recorded only in a commit that
   deliberately changes drawing, together with `node tests/shots.mjs --pw <dir>` for the gallery and the README paper-vs-GUI GIFs.
@@ -119,4 +133,6 @@ claude plugin validate .
 
 ## Open directions
 
-See "Deferred" in [CHANGELOG.md](CHANGELOG.md) for the list carried over from 1.22.0.
+[docs/BACKLOG.md](docs/BACKLOG.md) holds the interface work left open by 2.2.0 and the models not
+built yet. "Known and not done" under each release in [CHANGELOG.md](CHANGELOG.md) holds the rest,
+and "Deferred" there the list carried over from 1.22.0.
