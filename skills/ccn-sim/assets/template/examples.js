@@ -3,10 +3,17 @@
   const SIM = global.SIM, { makeRNG, gaussian, trialRng, npdf } = SIM;
   const TH = ()=> global.Plot.TH;
   const HIST = (v,b,lo,hi,q)=> global.Plot.histify(v,b,lo,hi,q);
+  const HOPFIELD_SAME=0.95;
+  function hopfieldRest(d){ const st=d.states[d.nF-1]; let best=0, at=0; d.patterns.forEach((q,i)=>{ let o=0; for(let u=0;u<d.N;u++) o+=st[u]*q[u]; o/=d.N; if(Math.abs(o)>Math.abs(best)){ best=o; at=i; } });
+    return best>=HOPFIELD_SAME ? 'resting on stored memory '+(at+1)+(at ? '' : ', the target') : best<=-HOPFIELD_SAME ? 'resting on the reverse of stored memory '+(at+1) : 'resting on a state that is none of the stored memories'; }
+  const ATTRACTOR_TRIALS=100, ATTRACTOR_GRID=41, ATTRACTOR_ARROWS=10, ATTRACTOR_BINS=40;
 
   function ddmPath(pp, seed, k){ const rng=trialRng(seed,k); let x=0,t=0,st=0; const ms=Math.round(20/pp.dt), out=[[0,0]];
     while(st<ms){ x+=pp.A*pp.dt+pp.c*Math.sqrt(pp.dt)*gaussian(rng); t+=pp.dt; st++; out.push([t,x]); if(x>=pp.z){return {pts:out,outcome:1};} if(x<=-pp.z){return {pts:out,outcome:2};} }
     return {pts:out, outcome:0}; }
+  function ddmTally(d){ let cor=0, err=0, sum=0; for(let k=0;k<d.n;k++){ if(d.out[k]===1) cor++; else if(d.out[k]===2) err++; if(d.out[k]) sum+=d.rt[k]; }
+    const dec=cor+err; return { dec, err:dec?100*err/dec:null, rt:dec?sum/dec:null, decided:100*dec/d.n }; }
+  const ddmRatio=p=>p.A*p.z/(p.c*p.c);
   function ddmSteps(pp, seed, k){ const rng=trialRng(seed,k), ms=Math.round(20/pp.dt), steps=[]; let x=0, t=0;
     for(let st=0; st<ms; st++){ const drift=pp.A*pp.dt, noise=pp.c*Math.sqrt(pp.dt)*gaussian(rng), xn=x+drift+noise;
       const s={ i:st, t, x, drift, noise, dx:drift+noise, xNext:xn }; t+=pp.dt;
@@ -222,11 +229,43 @@
       blurb:'Remember N items on a feature circle, then report one. A limited resource sets recall precision; reports are a mixture of accurate memory, swaps to a non-target, and uniform guesses (Bays & Husain; Zhang & Luck).',
       note:'Set size N sets how many non-targets can attract swaps. Recall precision here is the κ slider itself: it does not fall with N in this simulation (the Set size → precision panel shows the resource account\'s power law for how it would). Swaps put mass under the non-targets; guesses raise a flat floor. The error histogram = target peak (κ) + swap bumps + uniform. Step through encode, recall, and decompose.',
       params:[
-        {name:'N',      label:'Set size N', min:1, max:8, step:1, default:4, int:true},
-        {name:'kappa',  label:'Precision κ', min:1, max:60, step:1, default:16},
-        {name:'pSwap',  label:'Swap rate β', min:0, max:0.6, step:0.02, default:0.15},
-        {name:'pGuess', label:'Guess rate γ', min:0, max:0.6, step:0.02, default:0.1},
-        {name:'nTrials',label:'Trials', min:100, max:6000, step:100, default:1500, int:true},
+        {name:'N',      label:'Set size N', min:1, max:8, step:1, default:4, int:true, from:'assumed: one of the four array sizes the paper tests, 1, 2, 4 and 6 items (Methods, p. 2); the slider also allows sizes it does not test'},
+        {name:'kappa',  label:'Precision κ', min:1, max:60, step:1, default:16, from:'assumed: an illustrative value, not the paper\'s. The paper gives the width of the memory distribution as a circular SD σ for each array size (Fig. 3d); κ = 16 is σ ≈ 14.6°, between its one-item and two-item values'},
+        {name:'pSwap',  label:'Swap rate β', min:0, max:0.6, step:0.02, default:0.15, from:'assumed: an illustrative value, not the paper\'s. Its fitted proportion of non-target responses at four items is about 0.12 (Fig. 3e, read off the plot)'},
+        {name:'pGuess', label:'Guess rate γ', min:0, max:0.6, step:0.02, default:0.1, from:'assumed: an illustrative value, not the paper\'s. Its proportion of random responses at four items is 16% (Results, p. 7)'},
+        {name:'nTrials',label:'Trials', min:100, max:6000, step:100, default:1500, int:true, from:'assumed: enough trials for a smooth histogram; each of the paper\'s 12 subjects did 150 trials per array size (Methods, p. 2)'},
+      ],
+      source:{ cite:'Bays, P. M., Catalao, R. F. G., & Husain, M. (2009). The precision of visual working memory is set by allocation of a shared resource. Journal of Vision, 9(10):7, 1–11.', doi:'10.1167/9.10.7',
+        equations:[
+          {text:'p(θ̂) = (1 − γ − β)·φσ(θ̂ − θ) + γ·1/(2π) + β·(1/m)·Σᵢ φσ(θ̂ − θ*ᵢ)', ref:'Eq. 2, p. 4'},
+          {text:'θ: the target colour; θ̂: the reported colour; θ*ᵢ: the colours of the m non-target items; γ: the proportion of random responses; β: the probability of misremembering the target location; φσ: the von Mises distribution with mean zero and standard deviation σ', ref:'pp. 3–4'},
+          {text:'p(θ̂) = (1 − γ)·φσ(θ̂ − θ) + γ·1/(2π): the model of Zhang & Luck (2008), which is Eq. 2 with β = 0', ref:'Eq. 1, p. 2'},
+          {text:'P ∝ R^λ, where R = 1/N is the fraction of the resource per item and the precision P is the reciprocal of the circular standard deviation of the error, less the value expected by chance', ref:'Analysis, p. 2'},
+        ],
+        deviations:[
+          'The array is the same on every trial: the non-targets sit at equal spacing around the circle, at 2π·i/N from the target. In the paper every colour is drawn at random on every trial (Methods, p. 2). Its errors measured from the target (Fig. 2a) therefore show non-target responses as an even floor that looks like guessing, and they stand out only when errors are measured from the non-targets (Fig. 2b). Here they stand out as bumps at fixed places.',
+          'Precision is the slider κ, the concentration of the von Mises distribution, and it does not change with N. The paper reports the width as a circular SD σ in degrees, fitted separately for each array size; κ follows from σ = √(−2·ln(I₁(κ)/I₀(κ))). The presets set N, κ, β and γ together, with the paper\'s values averaged over its three sample durations (Fig. 3d–f). The example has no sample duration.',
+          'The Set size → precision panel draws P ∝ N^−0.74. The paper fits this power law but prints no value of λ (p. 2), so 0.74 is not from it. Its precision is also the reciprocal of the SD of all errors, random and non-target responses included, which is not κ.',
+          'β and γ are sliders, so they can add up to more than 1; they are then scaled to add up to 1. With one item there is no non-target, and β is taken as 0.',
+        ] },
+      presets:[
+        {name:'Fig. 3: one item', params:{N:1, kappa:17.8, pSwap:0, pGuess:0.01}, note:'σ ≈ 13.8° read off Fig. 3d; no non-target; 1% random (p. 7)'},
+        {name:'Fig. 3: two items', params:{N:2, kappa:10.8, pSwap:0.03, pGuess:0.05}, note:'σ ≈ 17.9° and β ≈ 0.03 read off Fig. 3d–e; 5% random (p. 7)'},
+        {name:'Fig. 3: four items', params:{N:4, kappa:7.5, pSwap:0.12, pGuess:0.16}, note:'σ ≈ 21.7° and β ≈ 0.12 read off Fig. 3d–e; 16% random (p. 7)'},
+        {name:'Fig. 3: six items', params:{N:6, kappa:5.9, pSwap:0.29, pGuess:0.14}, note:'σ ≈ 24.7° and β ≈ 0.29 read off Fig. 3d–e; 14% random (p. 7)'},
+      ],
+      metrics:[
+        {key:'sd', label:'circular SD of all errors', unit:'°', digits:1, about:'Circular standard deviation of every recall error, swaps and guesses included: √(−2·ln R), where R is the length of the mean resultant vector.', value:d=>{ let c=0, q=0; for(const e of d.errs){ c+=Math.cos(e); q+=Math.sin(e); } const R=d.errs.length ? Math.hypot(c,q)/d.errs.length : 0; return (R>0 && R<1) ? Math.sqrt(-2*Math.log(R))*180/Math.PI : null; }},
+        {key:'near', label:'reports within ±0.5 rad of the target', unit:'%', digits:1, value:d=>{ let n=0; for(const e of d.errs) if(Math.abs(e)<=0.5) n++; return d.errs.length ? 100*n/d.errs.length : null; }},
+        {key:'memSd', label:'width of the memory itself', unit:'°', digits:1, about:'Circular SD of the von Mises memory distribution, from κ alone: √(−2·ln(I₁(κ)/I₀(κ))). The Fig. 3 presets choose κ so that this is the σ read off the paper.', value:d=>d.sd*180/Math.PI},
+      ],
+      questions:[
+        {ask:'Set size N goes from 4 to 8 and the other sliders stay where they are. How does the share of reports that land near the target change?', options:['It hardly changes: here N only moves and multiplies the places a swap can land', 'It falls by about half: twice the items, half the precision for each', 'It rises: more items give more chances to be right', 'It falls to chance'], answer:0, set:{N:8},
+          why:'In this app precision is the κ slider and does not depend on N, so the central peak keeps its width and its share. The source finds that precision falls as set size grows; the Fig. 3 presets show that by changing κ, β and γ together with N.', expect:{metric:'near', change:'same', within:3}},
+        {ask:'The swap rate β goes from 0.15 to 0.4. What changes in the histogram of recall errors?', options:['The bumps at the non-target positions grow and the central peak shrinks', 'The central peak gets wider', 'The flat floor under the whole histogram rises', 'Nothing visible: a swap is still a precise report'], answer:0, set:{pSwap:0.4},
+          why:'A swap is a precise report of the wrong item, so its error piles up at that item’s distance from the target. The peak at zero loses exactly the reports the bumps gain.', expect:[{metric:'near', change:'down'}, {metric:'sd', change:'up'}]},
+        {ask:'The guess rate γ goes from 0.1 to 0.4. What changes in the histogram of recall errors?', options:['A flat floor rises under the whole histogram and the central peak shrinks', 'The bumps at the non-target positions grow', 'The central peak gets wider but keeps its share', 'The peak moves away from zero'], answer:0, set:{pGuess:0.4},
+          why:'A guess is drawn evenly from the whole circle, so it adds the same height everywhere. The memory reports that remain are as precise as before: the peak is lower, not wider.', expect:[{metric:'near', change:'down'}, {metric:'memSd', change:'same', within:0}]},
       ],
       simulate:(p,env)=>{ const W=global.CCNLIB.wm, TWO=2*Math.PI, N=Math.round(p.N);
         let pSwap = N<2 ? 0 : p.pSwap, pGuess = p.pGuess, pT = 1 - pSwap - pGuess;
@@ -263,7 +302,7 @@
             ctx.fillStyle=col; ctx.beginPath(); ctx.arc(e[0],e[1],4,0,7); ctx.fill(); ctx.textAlign='center'; ctx.font='10px "IBM Plex Mono",monospace'; ctx.fillText('report: '+d.sample.branch,cx,g.h-9); }
         }},
         { title:'Set size → precision', draw:(g,d,ui)=>{ const T=TH(), W=global.CCNLIB.wm;
-          g.frame({x:[1,8],y:[0,1.05],xlabel:'set size N',ylabel:'precision (rel.)',title:'shared-resource power law  P ∝ N^-0.74'});
+          g.frame({x:[1,8],y:[0,1.05],xlabel:'set size N',ylabel:'precision (rel.)',title:'drawn, not simulated: P ∝ N^-0.74'});
           const pts=[1,2,3,4,5,6,7,8].map(N=>[N, W.precisionFromSetsize(N,{k:0.74})]);
           g.line(pts,{color:T.accent,width:2}); g.points(pts,{color:T.accent,r:3});
           g.marker(d.N, W.precisionFromSetsize(d.N,{k:0.74}),{color:T.pos,stroke:TH().surface,r:5,label:'N='+d.N});
@@ -312,6 +351,19 @@
         {name:'Fig. 2 middle: p = .55, a = 20', params:{A:1, c:1, z:1, dt:0.01}, note:'low drift rate, wide bounds'},
         {name:'Fig. 2 bottom: p = .55, a = 12', params:{A:1, c:1, z:0.6, dt:0.01}, note:'low drift rate, narrow bounds: faster, more errors'},
         {name:'75% correct point', params:{A:0.55, c:1, z:1, dt:0.002}, note:'p. 16: drift × bound ÷ noise² = 0.55'},
+      ],
+      metrics:[
+        {key:'err', label:'error rate', unit:'%', digits:1, about:'Trials that ended at the lower bound, as a share of the trials that reached a bound. Theory: 100 / (1 + exp(2·A·z/c²)), the closed form for the continuous process; the finite time step makes the simulated value a little lower.', value:d=>ddmTally(d).err, theory:p=>100/(1+Math.exp(2*ddmRatio(p)))},
+        {key:'rt', label:'mean decision time', unit:'s', digits:3, about:'Mean time to a bound, over the trials that reached one. Theory: (z/A)·tanh(A·z/c²), or z²/c² with no drift, for the continuous process; the finite time step makes the simulated value a little higher.', value:d=>ddmTally(d).rt, theory:p=>p.A>0 ? (p.z/p.A)*Math.tanh(ddmRatio(p)) : p.z*p.z/(p.c*p.c)},
+        {key:'decided', label:'reached a bound', unit:'%', digits:1, about:'Trials that reached either bound within the 20 s the simulation allows.', value:d=>ddmTally(d).decided},
+      ],
+      questions:[
+        {ask:'The boundary z doubles, from 1 to 2, and nothing else changes. What happens to the error rate and to the mean decision time?', options:['Fewer errors, slower decisions', 'Fewer errors, faster decisions', 'More errors, slower decisions', 'Neither changes: the drift is the same'], answer:0, lens:'sim', set:{z:2},
+          why:'A bound twice as far away needs more accumulated evidence, so noise alone carries the walk to the wrong side less often, and every walk takes longer to arrive. This is the speed–accuracy trade-off.', expect:[{metric:'err', change:'down'}, {metric:'rt', change:'up'}]},
+        {ask:'The noise c doubles, from 1 to 2, and nothing else changes. What happens to the error rate and to the mean decision time?', options:['More errors, faster decisions', 'More errors, slower decisions', 'Fewer errors, faster decisions', 'Only the decision time changes'], answer:0, lens:'sim', set:{c:2},
+          why:'Accuracy depends on drift × bound ÷ noise², which falls to a quarter, so errors rise. Larger kicks also reach a bound sooner, so decisions are faster.', expect:[{metric:'err', change:'up'}, {metric:'rt', change:'down'}]},
+        {ask:'The drift A goes from 1 to 0: the stimulus carries no signal. What is the error rate?', options:['About 50%: noise alone decides which bound is reached', 'About 10%, as before: the bounds have not moved', '0%: without drift no bound is reached', '100%: every walk ends at the lower bound'], answer:0, lens:'sim', set:{A:0},
+          why:'With no drift the walk is symmetric, so it reaches each bound equally often. It still reaches one, later than before, because noise alone has to carry it there.', expect:[{metric:'err', change:'up'}, {metric:'rt', change:'up'}]},
       ],
       simulate:(p, env)=>{ const n=Math.round(p.nTrials), out=new Int8Array(n), rt=new Float64Array(n), ms=Math.round(20/p.dt);
         for(let k=0;k<n;k++){ const rng=trialRng(env.seed,k); let x=0,t=0,st=0,o=0; while(st<ms){ x+=p.A*p.dt+p.c*Math.sqrt(p.dt)*gaussian(rng); t+=p.dt; st++; if(x>=p.z){o=1;break;} if(x<=-p.z){o=2;break;} } out[k]=o; rt[k]=t; }
@@ -372,8 +424,8 @@
               g.hline(0,{color:TH().rgba('shade',.18),dash:null});
               g.bars(hc,{dir:'up',baseY:0,color:TH().rgba('pos',.78),max:mx,height:g.Y(0)-g.frameRect().py});
               g.bars(he,{dir:'down',baseY:0,color:TH().rgba('neg',.78),max:mx,height:g.frameRect().py+g.frameRect().ph-g.Y(0)});
-              const dec=cor.length+err.length, er=dec?100*err.length/dec:0;
-              g.text(d.rtMax*0.02, mx*0.92, `${dec.toLocaleString()} trials, error ${er.toFixed(1)}%`, {color:T.dim});
+              const dec=cor.length+err.length;
+              g.text(d.rtMax*0.02, mx*0.92, dec ? `${dec.toLocaleString()} trials, error ${(100*err.length/dec).toFixed(1)}%` : (k ? 'no trial has reached a bound yet' : ''), {color:T.dim});
             }},
           ] },
       },
@@ -382,7 +434,7 @@
     compare: {
       id:'compare', name:'Decision: integrate vs one sample',
       blurb:'Two 2-alternative strategies with the SAME signal (drift A) and noise c — toggle between them: a drift-diffusion model INTEGRATES evidence to a bound ±z (variable time), or a single-sample observer takes ONE noisy reading over a fixed time T and reports its sign. Panel 1 overlays their speed-accuracy frontiers, panel 2 maps the chosen metric over the (drift, noise) plane, panel 3 compares accuracy, speed, and reward at the operating point, panel 4 shows the mechanism.',
-      note:'Same A, c — only the mechanism differs. DDM: accuracy 1/(1+e^(−2Az/c²)), mean decision time (z/A)·tanh(Az/c²) — raising the bound z buys accuracy but costs time, so reward rate is NON-monotonic in z. Single-sample: accuracy Φ(A√T/c) is fixed once T is chosen; it has no bound to trade with and can only trade by observing longer (its curve sweeps T). Integration dominates when the signal is strong; they converge at low noise. The toggle re-skins panels 2 and 3; the Metric selector swaps the surface in panel 2. (Bogacz et al. 2006; Gold & Shadlen 2007.)',
+      note:'Same A, c — only the mechanism differs. DDM: accuracy 1/(1+e^(−2Az/c²)), mean decision time (z/A)·tanh(Az/c²) — raising the bound z buys accuracy but costs time. Reward rate here is accuracy ÷ (decision time + non-decision time), with no pause between trials, so at the defaults it is highest for a very low bound (near z = 0.1, below the slider) and falls as z grows over the whole slider; sweep z to see it, and raise the non-decision time to bring the best bound into range. Single-sample: accuracy Φ(A√T/c) is fixed once T is chosen; it has no bound to trade with and can only trade by observing longer (its curve sweeps T). Integration dominates when the signal is strong; they converge at low noise. The toggle re-skins panels 2 and 3; the Metric selector swaps the surface in panel 2. (Bogacz et al. 2006; Gold & Shadlen 2007.)',
       params:[
         {name:'A', label:'Drift A (signal)', min:0, max:3, step:0.01, default:1.0},
         {name:'c', label:'Noise c', min:0.2, max:2.5, step:0.01, default:1.0},
@@ -391,6 +443,17 @@
         {name:'Ter', label:'Non-decision time', min:0, max:0.6, step:0.01, default:0.2, unit:'s'},
         {name:'metric', label:'Heatmap metric', type:'enum', options:['accuracy','RT','reward'], default:0},
         {name:'useDDM', label:'Model: single-sample vs DDM', type:'bool', default:true},
+      ],
+      metrics:[
+        {key:'acc', label:'accuracy of the chosen model', unit:'%', digits:1, value:d=>100*(d.useDDM?d.accD:d.accS)},
+        {key:'rt', label:'mean response time', unit:'s', digits:3, about:'Decision time plus the non-decision time.', value:d=>(d.useDDM?d.dtD:d.dtS)+d.Ter},
+        {key:'rr', label:'reward rate', unit:'/s', digits:2, about:'Correct responses per second: accuracy ÷ mean response time. Nothing is added for a pause between trials or for an error.', value:d=>d.useDDM?d.rrD:d.rrS},
+      ],
+      questions:[
+        {ask:'The DDM bound z drops from 1 to 0.3, so accuracy falls. What happens to the reward rate, the number of correct responses per second?', options:['It rises: each decision is so much faster that more correct ones fit into a second', 'It falls together with accuracy', 'It stays the same: speed and accuracy cancel', 'It falls to zero'], answer:0, set:{z:0.3},
+          why:'Reward rate here is accuracy ÷ response time with no pause between trials, so a fast, sloppy decision pays. With a longer non-decision time the best bound is higher; try 0.6 s and sweep z.', expect:[{metric:'rr', change:'up'}, {metric:'acc', change:'down'}]},
+        {ask:'Switch from the DDM to the single-sample observer (one reading over T = 0.5 s) with the same signal and noise. What happens to accuracy and response time?', options:['Lower accuracy, shorter response time', 'Higher accuracy, shorter response time', 'Lower accuracy, longer response time', 'The same accuracy: the signal and the noise are the same'], answer:0, set:{useDDM:false},
+          why:'The single-sample observer always stops at T, so it cannot wait longer on trials where the evidence is weak. The DDM spends more time exactly on those trials, which is where its extra accuracy comes from.', expect:[{metric:'acc', change:'down'}, {metric:'rt', change:'down'}]},
       ],
       simulate:(p, env)=>{ const Phi=global.CCNLIB.sde.normcdf, c2=p.c*p.c;
         const accDDM=(A,z,cc2)=>1/(1+Math.exp(-2*A*z/cc2)), dtDDM=(A,z,cc2)=>Math.abs(A)<1e-6? z*z/cc2 : (z/A)*Math.tanh(A*z/cc2);
@@ -517,6 +580,15 @@
         {name:'reps', label:'Repeats (raster)', min:5, max:60, step:1, default:30, int:true},
         {name:'refrac', label:'Refractory period (toggle)', type:'bool', default:true},
       ],
+      metrics:[
+        {key:'rate', label:'mean firing rate', unit:'Hz', digits:1, about:'Spikes per second, averaged over the repeats.', value:d=>d.rate},
+      ],
+      questions:[
+        {ask:'The refractory period is switched off. What happens to the mean firing rate?', options:['It rises: the neuron can start charging again right after each spike', 'It falls: the neuron needs the pause to recover', 'It stays the same: the input current sets the rate', 'It becomes irregular but keeps its mean'], answer:0, lens:'raster', set:{refrac:false},
+          why:'Each spike is followed by a pause in which the membrane cannot charge. Without it, every interval between spikes is shorter by that pause.', expect:{metric:'rate', change:'up'}},
+        {ask:'The input current I drops from 0.35 to 0.2 nA. What happens to the mean firing rate?', options:['It falls to a little under half', 'It falls to zero: the current is now below threshold', 'It falls by a few percent', 'It stays the same'], answer:0, lens:'fI', set:{I:0.2},
+          why:'The current is still above the threshold for firing, so the neuron keeps spiking, but the membrane now takes longer to charge from reset to threshold.', expect:{metric:'rate', near:32, within:3}},
+      ],
       simulate:(p, env)=>{ const ML=global.CCNLIB.neuron, dt=0.0005, T=0.5, nS=Math.round(T/dt), pr={...ML.LIF_DEFAULT, tau:p.tau/1000, tref: p.refrac===false?0:ML.LIF_DEFAULT.tref};
         const rng0=trialRng(env.seed,0), v=new Float64Array(nS), tm=new Float64Array(nS), sp0=[]; { const s={v:pr.EL,refr:0};
           for(let k=0;k<nS;k++){ const fired=ML.lifStep(s, p.I + p.sigma*gaussian(rng0), pr, dt); v[k]=fired?4:s.v; tm[k]=k*dt; if(fired) sp0.push(k*dt); } }
@@ -592,8 +664,8 @@
 
     attractor: {
       id:'attractor', name:'Attractor network — decision',
-      blurb:'A recurrent 2-population decision circuit (Wong & Wang reduced). Two pools excite themselves and inhibit each other; a small coherence bias plus noise tips the network into one of two attractors. Use the lens switch for the angles — structure first: Structure (the circuit wiring and E/I), Step (one pool’s recurrent input), Dynamics (the pools race to a winner), Landscape (the state-space the network rolls down).',
-      note:'Each pool’s gating S obeys dS/dt = −S/τ_S + (1−S)·γ·φ(I), with input I = J_s·S_self − J_c·S_other + I₀ + stimulus + noise; self-excitation vs cross-inhibition is the competition. Strong cross-inhibition J_c destabilises the symmetric state, giving two stable attractors (winner-take-all); coherence biases which one wins. The Landscape lens maps the flow speed over (S₁,S₂): dark = slow = near a fixed point. Composed from CCNLIB.decision.',
+      blurb:'A recurrent 2-population decision circuit (Wong & Wang reduced). Two pools excite themselves and inhibit each other; a small coherence bias plus noise tips the network into one of two attractors. Use the lens switch for the angles — structure first: Structure (the circuit wiring and E/I), Step (one pool’s recurrent input), Dynamics (one trial: the pools race to a winner), Trials (a hundred trials: how often each pool wins, and when), Landscape (the state plane the network moves in).',
+      note:'Each pool’s gating S obeys dS/dt = −S/τ_S + (1−S)·γ·φ(I), with input I = J_s·S_self − J_c·S_other + I₀ + stimulus + noise; self-excitation vs cross-inhibition is the competition. Strong cross-inhibition J_c destabilises the symmetric state, giving two stable attractors (winner-take-all); coherence biases which one wins. The Landscape lens draws the noise-free flow over (S₁,S₂), the two nullclines (where one pool’s gating stands still) and the fixed points where they cross: two stable states with a saddle between them. Symbols: J_s is the source’s J_N,11 = 0.2609 nA, J_c its J_N,12, φ its H, I₀ = 0.3255 nA, τ_S = 100 ms, γ = 0.641. A pool wins a trial when its rate, with the fast input noise left out, ends above 15 Hz and the other ends below; the decision time is when the winner first reached 15 Hz. Composed from CCNLIB.decision and CCNLIB.plane.',
       params:[
         {name:'coh', label:'Coherence (condition, + favors pool 1)', min:-40, max:40, step:1, default:8, unit:'%', from:"assumed: an experimental condition; the paper uses 0 to 51.2%"},
         {name:'Jc', label:'Cross-inhibition J_c', min:0, max:0.12, step:0.001, default:0.0497, from:'paper: Appendix, p. 1327 (J_N,12 = 0.0497 nA)'},
@@ -608,24 +680,39 @@
         ],
         deviations:[
           'The two-variable reduction without AMPA at the recurrent synapses (the Appendix model), not the full spiking network.',
-          'The decision threshold (15 Hz) and the 1 s trial length are choices of this app.',
+          'The decision threshold (15 Hz), the 1 s trial length, and the rule that the winner is the pool that ends above the threshold while the other ends below it are choices of this app. The threshold is applied to the rate the gating variables give with the fast input noise left out (the heavy lines of the Dynamics lens), so a brief noise peak does not count as a decision.',
         ] },
       presets:[
         {name:'Paper, c′ = 0', params:{coh:0, Jc:0.0497, sigma:0.02}, note:'Fig. 4B: either pool can win'},
         {name:'Easy, c′ = 25%', params:{coh:25, Jc:0.0497, sigma:0.02}, note:'pool 1 wins quickly'},
         {name:'No competition', params:{coh:8, Jc:0, sigma:0.02}, note:'J_c = 0: both pools stay active'},
       ],
-      simulate:(p, env)=>{ const D=global.CCNLIB.decision, WW=D.WW, phi=D.phi, dt=0.0005, T=1.0, nS=Math.round(T/dt), STORE=10, thr=15;
-        const rng=makeRNG(env.seed+'#'+(p.coh|0)), g=()=>gaussian(rng);
-        const s={S1:0.1,S2:0.1,In1:0,In2:0}, t=[], r1=[], r2=[], s1=[], s2=[]; let decT=-1, win=0;
-        for(let k=0;k<=nS;k++){ const o=D.wwStep(s,{coh:p.coh,Jc:p.Jc,sigma:p.sigma},dt,g);
-          if(k%STORE===0){ t.push(k*dt); r1.push(o.r1); r2.push(o.r2); s1.push(s.S1); s2.push(s.S2); }
-          if(decT<0 && Math.max(o.r1,o.r2)>=thr){ decT=k*dt; win=o.r1>o.r2?1:2; } }
-        const NG=40, stim1=WW.JAext*WW.mu0*(1+p.coh/100), stim2=WW.JAext*WW.mu0*(1-p.coh/100), flow=new Float64Array(NG*NG); let fmax=1e-9;
-        const der=(Sa,Sb,stim)=>{ const I=WW.Js*Sa - p.Jc*Sb + WW.I0 + stim, r=phi(I,WW.a,WW.b,WW.d); return -Sa/WW.tauS + (1-Sa)*WW.gamma*r; };
-        for(let i=0;i<NG;i++){ const S1=i/(NG-1); for(let j=0;j<NG;j++){ const S2=j/(NG-1);
-          const sp=Math.hypot(der(S1,S2,stim1), der(S2,S1,stim2)); flow[j*NG+i]=sp; if(sp>fmax)fmax=sp; } }
-        return { t, r1, r2, s1, s2, nF:t.length, decT, win, thr, flow, NG, fmax, coh:p.coh, Jc:p.Jc, WW, phi, stim1 };
+      metrics:[
+        {key:'p1', label:'pool 1 wins', unit:'%', digits:0, about:'Trials that pool 1 won, as a share of the trials with a winner. A pool wins a trial when it ends above the threshold and the other pool ends below it.', value:d=>d.n1+d.n2 ? 100*d.n1/(d.n1+d.n2) : null},
+        {key:'rt', label:'mean decision time', unit:'s', digits:3, about:'When the winning pool first reached the threshold, averaged over the trials with a winner.', value:d=>d.meanRT},
+        {key:'decided', label:'trials with a winner', unit:'%', digits:0, about:'Trials that ended with one pool above the threshold and the other below it.', value:d=>100*(d.n1+d.n2)/d.nT},
+        {key:'stable', label:'stable states', digits:0, about:'Stable fixed points of the noise-free equations in the (S₁, S₂) plane. Two means the circuit can hold either choice.', value:d=>d.fixed.filter(q=>q.kind==='stable').length},
+      ],
+      questions:[
+        {ask:'Coherence goes from 8% to 0: the stimulus now favours neither pool. Over a hundred trials, how often does pool 1 win?', options:['About half the time: noise alone picks the winner', 'Never: without a bias neither pool can win', 'Still most of the time, as at 8%', 'Every time: the equations are deterministic'], answer:0, lens:'trials', set:{coh:0},
+          why:'The two stable states are still there, so each trial still ends with a winner, but nothing favours either one. Noise tips the state to one side of the saddle or the other.', expect:[{metric:'p1', near:50, within:15}, {metric:'stable', near:2, within:0}]},
+        {ask:'Cross-inhibition J_c goes to 0: the pools no longer suppress each other. What happens on a trial?', options:['Both pools become active together: there is no winner', 'Pool 1 wins faster', 'Neither pool responds to the stimulus', 'Nothing changes: self-excitation alone makes the choice'], answer:0, lens:'dynamics', set:{Jc:0},
+          why:'Without cross-inhibition the two pools are independent, and each one is driven up by the stimulus and its own self-excitation. The plane has one stable state with both pools active, so there is no choice between two.', expect:[{metric:'decided', near:0, within:5}, {metric:'stable', near:1, within:0}]},
+        {ask:'Noise σ goes from 0.02 to 0 at 8% coherence. What do a hundred trials look like now?', options:['Pool 1 wins every trial, at the same moment each time', 'Each pool wins about half of the trials', 'No pool wins: noise is needed to leave the starting state', 'The same mix of winners as before'], answer:0, lens:'trials', set:{sigma:0},
+          why:'Without noise every trial follows the same path, and the 8% bias alone carries it to pool 1. Noise is what sends some trials to pool 2 and spreads the decision times.', expect:[{metric:'p1', near:100, within:0}, {metric:'decided', near:100, within:0}]},
+      ],
+      simulate:(p, env)=>{ const D=global.CCNLIB.decision, WW=D.WW, phi=D.phi, dt=0.0005, T=1.0, nS=Math.round(T/dt), STORE=10, thr=15, nT=ATTRACTOR_TRIALS, cond={coh:p.coh,Jc:p.Jc,sigma:p.sigma};
+        const stim1=WW.JAext*WW.mu0*(1+p.coh/100), stim2=WW.JAext*WW.mu0*(1-p.coh/100), box=[0,1], rate=(Sa,Sb,stim)=>phi(WW.Js*Sa - p.Jc*Sb + WW.I0 + stim, WW.a, WW.b, WW.d);
+        const t=[], r1=[], r2=[], m1=[], m2=[], s1=[], s2=[], wins=new Int8Array(nT), rts=new Float64Array(nT); let n1=0, n2=0, sum=0;
+        for(let n=0;n<nT;n++){ const rng=trialRng(env.seed,n), g=()=>gaussian(rng), s={S1:0.1,S2:0.1,In1:0,In2:0}; let c1=-1, c2=-1, a=0, b=0;
+          for(let k=0;k<=nS;k++){ const o=D.wwStep(s,cond,dt,g); a=rate(s.S1,s.S2,stim1); b=rate(s.S2,s.S1,stim2);
+            if(n===0 && k%STORE===0){ t.push(k*dt); r1.push(o.r1); r2.push(o.r2); m1.push(a); m2.push(b); s1.push(s.S1); s2.push(s.S2); }
+            if(c1<0 && a>=thr) c1=k*dt; if(c2<0 && b>=thr) c2=k*dt; }
+          wins[n] = (a>=thr && b<thr) ? 1 : (b>=thr && a<thr) ? 2 : 0; rts[n] = wins[n]===1 ? c1 : wins[n]===2 ? c2 : -1;
+          if(wins[n]===1) n1++; else if(wins[n]===2) n2++; if(wins[n]) sum+=rts[n]; }
+        const der=(Sa,Sb,stim)=>-Sa/WW.tauS + (1-Sa)*WW.gamma*rate(Sa,Sb,stim), flow=(a,b)=>[der(a,b,stim1), der(b,a,stim2)];
+        const P=global.CCNLIB.plane.scan(flow, box, box, ATTRACTOR_GRID), fixed=global.CCNLIB.plane.fixedPoints(flow, box, box), last=t.length-1;
+        return { t, r1, r2, m1, m2, s1, s2, nF:t.length, decT:rts[0], win:wins[0], both:m1[last]>=thr && m2[last]>=thr, thr, P, fixed, wins, rts, n1, n2, nT, meanRT:n1+n2 ? sum/(n1+n2) : null, coh:p.coh, Jc:p.Jc, WW, phi, stim1 };
       },
       lenses:{
         structure:{ label:'Structure', about:'the circuit wiring: two pools, self-excitation, mutual inhibition, and the stimulus drive',
@@ -662,25 +749,41 @@
             g.text(lo,1,'+ drive',{color:T.dim,size:10}); g.arrow(self+cross,1,I1,1,{color:T.accent,label:'+'+drive.toFixed(3)});
             g.text(lo,0,'= I₁',{color:T.dim,size:10}); g.marker(I1,0,{color:T.ink,r:4.5,label:I1.toFixed(3)});
           }} ] },
-        dynamics:{ label:'Dynamics', about:'the two pools race; strong cross-inhibition makes one win',
+        dynamics:{ label:'Dynamics', about:'one trial: the two pools race, and strong cross-inhibition lets only one stay active',
           anim:{ length:(p,d)=>d.nF },
-          views:[ { title:'pool rates r₁, r₂ over time', draw:(g,d,ui)=>{ const T=TH(), k=Math.min(d.nF-1,Math.floor(ui.head)), tE=d.t[d.nF-1]||1, ymax=Math.max(40, Math.max(...d.r1), Math.max(...d.r2))*1.1;
-            g.frame({x:[0,tE], y:[0,ymax], xlabel:'time (s)', ylabel:'rate (Hz)', title:'winner-take-all: one pool rises, the other is suppressed'});
+          views:[ { title:'pool rates r₁, r₂ over time', draw:(g,d,ui)=>{ const T=TH(), k=Math.min(d.nF-1,Math.floor(ui.head)), tE=d.t[d.nF-1]||1, ymax=Math.max(40, Math.max(...d.m1), Math.max(...d.m2))*1.25;
+            g.frame({x:[0,tE], y:[0,ymax], xlabel:'time (s)', ylabel:'rate (Hz)', title:d.win ? `winner-take-all: pool ${d.win} rises, the other is suppressed` : d.both ? 'no winner: both pools end active together' : 'no winner: neither pool settled above the threshold in this trial'});
             g.hline(d.thr,{color:TH().violet,dash:[5,4],label:'decision threshold'});
-            const p1=[],p2=[]; for(let i=0;i<=k;i++){ p1.push([d.t[i],d.r1[i]]); p2.push([d.t[i],d.r2[i]]); }
+            const p1=[],p2=[],q1=[],q2=[]; for(let i=0;i<=k;i++){ p1.push([d.t[i],d.m1[i]]); p2.push([d.t[i],d.m2[i]]); q1.push([d.t[i],d.r1[i]]); q2.push([d.t[i],d.r2[i]]); }
+            g.clip().line(q1,{color:TH().rgba('pos',.3),width:1}).line(q2,{color:TH().rgba('neg',.3),width:1}).unclip();
             g.line(p1,{color:T.pos,width:2.2}); g.line(p2,{color:T.neg,width:2.2});
-            if(d.decT>=0 && d.t[k]>=d.decT) g.vline(d.decT,{color:T.ink,label:'decided, pool '+d.win});
-            g.legend([{label:'pool 1',color:T.pos},{label:'pool 2',color:T.neg}],{corner:'tl'});
+            if(d.win && d.t[k]>=d.decT) g.vline(d.decT,{color:T.ink,label:'pool '+d.win+' reaches the threshold'});
+            g.legend([{label:'pool 1',color:T.pos,line:true},{label:'pool 2',color:T.neg,line:true},{label:'with the input noise',color:TH().rgba('shade',.3),line:true}],{corner:'tl'});
           }} ] },
-        landscape:{ label:'Landscape', about:'the (S₁,S₂) state plane — dark = slow, near a fixed point (the two attractors and the saddle between them)',
-          views:[ { title:'state-space flow (dark = slow: attractors and the saddle) + this trajectory', draw:(g,d)=>{ const T=TH();
-            const cmap=v=>Plot.RAMPS.night(v/(d.fmax||1));
-            g.frame({cbar:true, x:[0,1], y:[0,1], xlabel:'S₁ (pool 1 gating)', ylabel:'S₂ (pool 2 gating)', title:'two basins = two choices; the path rolls into one'});
-            g.heat(d.NG, d.NG, (i,j)=>d.flow[j*d.NG+i], cmap);
-            g.line([[0,0],[1,1]],{color:TH().rgba('surface',.35),dash:[3,3]});
-            const path=[]; for(let i=0;i<d.nF;i++) path.push([d.s1[i],d.s2[i]]); g.line(path,{color:TH().surface,width:2});
-            g.marker(d.s1[0],d.s2[0],{color:T.dim,stroke:TH().surface,r:4}); g.marker(d.s1[d.nF-1],d.s2[d.nF-1],{color:d.win===1?T.pos:T.neg,stroke:TH().surface,r:5,label:'pool '+d.win});
-            g.colorbar(0,d.fmax,cmap,{label:'|dS/dt|'});
+        trials:{ label:'Trials', about:`the same condition ${ATTRACTOR_TRIALS} times, each with its own noise: how often each pool wins, and when`,
+          anim:{ length:(p,d)=>d.nT },
+          views:[
+            { title:'which pool wins', draw:(g,d,ui)=>{ const T=TH(), k=Math.min(d.nT,Math.floor(ui.head)), c=[0,0,0]; for(let i=0;i<k;i++) c[d.wins[i]===1?0:d.wins[i]===2?1:2]++;
+              g.frame({x:[-0.6,2.6], y:[0,d.nT*1.12], xticklabels:['pool 1','pool 2','no winner'], ylabel:'trials', title:`winner of each trial, ${k} of ${d.nT} trials`});
+              [T.pos,T.neg,T.dim].forEach((col,i)=>{ if(c[i]) g.band([[i-0.3,c[i]],[i+0.3,c[i]]],{base:0,color:col}); g.text(i, c[i]+d.nT*0.03, String(c[i]), {color:T.ink, align:'center'}); });
+            }},
+            { title:'decision time', draw:(g,d,ui)=>{ const T=TH(), k=Math.min(d.nT,Math.floor(ui.head)), a=[], b=[]; for(let i=0;i<k;i++){ if(d.wins[i]===1) a.push(d.rts[i]); else if(d.wins[i]===2) b.push(d.rts[i]); }
+              const tE=d.t[d.nF-1]||1, ha=HIST(a,ATTRACTOR_BINS,0,tE), hb=HIST(b,ATTRACTOR_BINS,0,tE), mx=Math.max(ha.max,hb.max,1);
+              g.frame({x:[0,tE], y:[-mx,mx], xlabel:'time the winning pool first reached the threshold (s)', yticks:4, title:'pool 1 wins above, pool 2 wins below'});
+              g.hline(0,{color:TH().rgba('shade',.18),dash:null});
+              g.bars(ha,{dir:'up',baseY:0,color:TH().rgba('pos',.78),max:mx,height:g.Y(0)-g.frameRect().py});
+              g.bars(hb,{dir:'down',baseY:0,color:TH().rgba('neg',.78),max:mx,height:g.frameRect().py+g.frameRect().ph-g.Y(0)});
+            }},
+          ] },
+        landscape:{ label:'Landscape', about:'the (S₁, S₂) state plane of the noise-free equations: where the flow points, where each pool stands still, and where both do',
+          views:[ { title:'state plane: flow, nullclines, fixed points and this trial', draw:(g,d)=>{ const T=TH(), P=d.P, n=P.n, at=k=>Math.round((k+0.5)*(n-1)/ATTRACTOR_ARROWS), stable=d.fixed.filter(q=>q.kind==='stable').length;
+            g.frame({x:[0,1], y:[0,1], xlabel:'S₁ (pool 1 gating)', ylabel:'S₂ (pool 2 gating)', title:stable===2 ? 'two stable states = two choices; the trial rolls into one' : stable===1 ? 'one stable state: there is no choice between two' : `${stable} stable states`});
+            g.field(ATTRACTOR_ARROWS, ATTRACTOR_ARROWS, (i,j)=>{ const q=at(j)*n+at(i); return [P.dx[q],P.dy[q]]; }, {cells:true, unit:true, color:TH().rgba('shade',.38)});
+            g.contour(n,n,(i,j)=>P.dx[j*n+i],{color:T.pos,width:2}); g.contour(n,n,(i,j)=>P.dy[j*n+i],{color:T.neg,width:2});
+            const path=[]; for(let i=0;i<d.nF;i++) path.push([d.s1[i],d.s2[i]]); g.line(path,{color:T.ink,width:1.6});
+            g.marker(d.s1[0],d.s2[0],{color:T.dim,stroke:TH().surface,r:4,label:'start'});
+            for(const q of d.fixed) g.marker(q.x,q.y, q.kind==='stable' ? {color:T.ink,stroke:TH().surface,r:6,label:'stable'} : {color:TH().surface,stroke:T.ink,r:5,label:q.kind,labelColor:T.ink});
+            g.legend([{label:'S1 stands still',color:T.pos,line:true},{label:'S2 stands still',color:T.neg,line:true},{label:'this trial',color:T.ink,line:true}],{corner:'tr'});
           }} ] },
       },
     },
@@ -693,6 +796,16 @@
         {name:'R0', label:'Basic reproduction number R₀ (condition)', min:0, max:4, step:0.05, default:2.5},
         {name:'gamma', label:'Recovery rate γ', min:0.05, max:0.5, step:0.01, default:0.12, unit:'/day'},
         {name:'D', label:'Spatial spread (diffusion)', min:0, max:0.5, step:0.01, default:0.18},
+      ],
+      metrics:[
+        {key:'peak', label:'peak infected', unit:'%', digits:1, about:'The largest share of the whole line infected at one time.', value:d=>100*d.peakI},
+        {key:'total', label:'ever infected', unit:'%', digits:1, about:'The share of the whole line that has recovered by the end of the run.', value:d=>100*d.totR[d.nF-1]},
+      ],
+      questions:[
+        {ask:'R₀ goes from 2.5 to 0.8. What happens to the outbreak?', options:['It dies out: each case infects fewer than one other, so almost nobody is ever infected', 'It is slower but reaches as many people in the end', 'It reaches about a third as many people', 'It still sweeps the line, with a lower peak'], answer:0, lens:'curve', set:{R0:0.8},
+          why:'Below R₀ = 1 every generation of cases is smaller than the one before, so the first cases recover before the infection can take off.', expect:[{metric:'peak', near:0, within:0.5}, {metric:'total', near:0, within:1}]},
+        {ask:'The spatial spread D goes to 0 while R₀ stays at 2.5. How many people are ever infected?', options:['Almost nobody: the infection cannot leave the site where it started', 'As many as before: R₀ is unchanged', 'Everybody: nothing dilutes the infection', 'About half as many'], answer:0, lens:'spread', set:{D:0},
+          why:'R₀ says how fast the infection grows inside one site. It reaches the other sites only through the coupling D, so with D = 0 the outbreak burns out where it began.', expect:{metric:'total', near:0, within:3}},
       ],
       simulate:(p, env)=>{ const N=60, dt=0.1, T=150, nS=Math.round(T/dt), STORE=8, beta=p.R0*p.gamma;
         let S=new Float64Array(N).fill(1), I=new Float64Array(N), R=new Float64Array(N);
@@ -734,6 +847,14 @@
         {name:'nStore', label:'Patterns stored (load)', min:1, max:12, step:1, default:3, int:true},
         {name:'cueFlip', label:'Cue corruption (fraction flipped)', min:0, max:0.5, step:0.01, default:0.18},
       ],
+      metrics:[
+        {key:'overlap', label:'final overlap with the target', digits:2, about:'(1/N)·Σ sᵢ·ξᵢ between the settled state and the cued memory: 1 is perfect recall, 0 is unrelated.', value:d=>d.finalOv},
+        {key:'load', label:'load (patterns ÷ units)', digits:3, about:'Stored patterns divided by the number of units N.', value:d=>d.load},
+      ],
+      questions:[
+        {ask:'Half of the cue’s units are flipped (corruption 0.5). Does the network recall the target?', options:['No: such a cue is no closer to the target than to its reverse, so the state ends far from the target', 'Yes: the weights still hold the memory, so any cue falls into it', 'Yes, but it takes more sweeps', 'It never settles: the energy keeps changing'], answer:0, lens:'recall', set:{cueFlip:0.5},
+          why:'Recall follows the energy downhill from where the cue starts. A cue with half its units flipped has an overlap near 0 with the target, so nothing pulls it toward the target rather than toward its reverse or another memory. It still settles: the energy still falls.', expect:{metric:'overlap', near:0, within:0.5}},
+      ],
       simulate:(p, env)=>{ const NET=global.CCNLIB.network, side=8, N=side*side, nStore=Math.max(1,Math.round(p.nStore));
         const rpat=(k)=>{ const r=makeRNG(env.seed+'#pat'+k), v=new Int8Array(N); for(let i=0;i<N;i++) v[i]= r()<0.5?-1:1; return v; };
         const shuffle=(rng)=>{ const a=Array.from({length:N},(_,i)=>i); for(let i=N-1;i>0;i--){ const j=Math.floor(rng()*(i+1)); const t=a[i]; a[i]=a[j]; a[j]=t; } return a; };
@@ -772,7 +893,7 @@
           anim:{ length:(p,d)=>d.nF-1 },
           views:[
             { title:'the state settling in (sweep by sweep)', draw:(g,d,ui)=>{ const T=TH(), k=Math.min(d.nF-1,Math.floor(ui.head)), side=d.side, st=d.states[k];
-              g.frame({x:[0,side], y:[0,side], xticks:1, yticks:1, title:`sweep ${k} of ${d.nF-1}: overlap with the target = ${(d.ovs[k]).toFixed(2)} (1 = recalled)`});
+              g.frame({x:[0,side], y:[0,side], xticks:1, yticks:1, title:`sweep ${k} of ${d.nF-1}: overlap with the target = ${(d.ovs[k]).toFixed(2)}`+(k<d.nF-1 ? ' (1 = recalled)' : ', '+hopfieldRest(d))});
               g.image(side,side,(i,j)=>st[j*side+i], v=> v>0?TH().rgb.ink:TH().rgb.well, {smooth:false}); }},
             { title:'overlap rises to 1 and energy falls as it settles', draw:(g,d,ui)=>{ const T=TH(), k=Math.min(d.nF-1,Math.floor(ui.head)), emin=Math.min(...d.energies), emax=Math.max(...d.energies,emin+1);
               g.frame({x:[0,d.nF-1], y:[-1.05,1.05], xlabel:'async sweep', ylabel:'overlap with target', title:'overlap → 1 means the cue has been recalled as the stored memory'});
@@ -781,8 +902,8 @@
               g.vline(k,{color:T.ink,dash:[2,3]}); g.legend([{label:'overlap',color:T.pos},{label:'energy (scaled)',color:T.warn}],{corner:'br'}); }},
           ] },
         capacity:{ label:'Capacity', about:'recall accuracy vs memory load — the ≈0.14·N capacity cliff',
-          views:[ { title:'recall accuracy vs load (capacity ≈ 0.14·N)', draw:(g,d)=>{ const T=TH();
-            g.frame({x:[0, d.sweep[d.sweep.length-1][0]*1.02], y:[0,1.05], xlabel:'memory load (patterns / N)', ylabel:'recall accuracy', title:'reliable recall up to ≈ 0.14·N, then it breaks down'});
+          views:[ { title:'recall accuracy vs load', draw:(g,d)=>{ const T=TH();
+            g.frame({x:[0, d.sweep[d.sweep.length-1][0]*1.02], y:[0,1.05], xlabel:'memory load (patterns / N)', ylabel:'recall accuracy', title:`N = ${d.N} units: recall at this cue corruption; ≈ 0.14·N is the limit for a nearly clean cue`});
             g.hline(1,{color:T.faint,dash:[4,3]}); g.vline(d.cap,{color:TH().violet,dash:[5,4],label:'≈0.14·N'}); g.line(d.sweep,{color:T.accent,width:2.4}); g.points(d.sweep,{color:T.accent,r:3});
             g.marker(d.load, Plot.nearestY(d.sweep, d.load), {color:T.neg,stroke:TH().surface,r:5,label:'now'}); }} ] },
       },
@@ -796,6 +917,16 @@
         {name:'K', label:'Coupling K', min:0, max:8, step:0.05, default:3, unit:''},
         {name:'spread', label:'Natural-frequency spread σ', min:0.2, max:3, step:0.05, default:1},
         {name:'noise', label:'Phase noise', min:0, max:1, step:0.01, default:0.1},
+      ],
+      metrics:[
+        {key:'r', label:'synchrony r at the end', digits:2, about:'Length of the mean phase vector: 0 is incoherent, 1 is fully synchronised.', value:d=>d.rFinal},
+        {key:'Kc', label:'critical coupling K_c', digits:2, about:'σ·√(8/π), the mean-field threshold for Gaussian natural frequencies of spread σ.', value:d=>d.Kc},
+      ],
+      questions:[
+        {ask:'The coupling K drops from 3 to 0.5, below the critical coupling K_c ≈ 1.6. What happens to the synchrony r?', options:['It stays low: the oscillators keep their own frequencies', 'It still rises to nearly 1, only more slowly', 'It settles at about half its former value', 'It oscillates between 0 and 1'], answer:0, lens:'dynamics', set:{K:0.5},
+          why:'Below K_c the pull toward the mean phase is weaker than the spread of natural frequencies, so no group locks together. What is left of r is the chance alignment of a finite number of oscillators.', expect:{metric:'r', near:0.2, within:0.15}},
+        {ask:'The spread of natural frequencies σ triples, from 1 to 3, with K still at 3. What happens to the synchrony r?', options:['It is lost: K_c rises with σ and is now above K', 'Nothing changes: K is the same', 'It rises: a wider spread gives more oscillators near the mean', 'It falls a little'], answer:0, lens:'dynamics', set:{spread:3},
+          why:'The critical coupling is proportional to the spread: K_c = σ·√(8/π). Tripling σ moves K_c from about 1.6 to about 4.8, above the coupling of 3.', expect:[{metric:'r', change:'down'}, {metric:'Kc', change:'up'}]},
       ],
       simulate:(p, env)=>{ const O=global.CCNLIB.osc, N=80, dt=0.02, T=20, nS=Math.round(T/dt), STORE=4;
         const rng=makeRNG(env.seed+'#kur'), omega=new Float64Array(N); for(let i=0;i<N;i++) omega[i]=p.spread*gaussian(rng);

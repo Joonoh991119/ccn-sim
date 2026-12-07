@@ -4,7 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { loadTemplate, capture, compare, countCases, args, DEFAULT_TEMPLATE, SEED, CANVAS } from './lib/harness.mjs';
 
 const A = args();
-const REF = path.resolve(A.opt('--ref') || fileURLToPath(new URL('./baseline/v1.21.1.json', import.meta.url)));
+const CURRENT = 'v2.2.0.json', EARLIER = [{ file: 'v1.21.1.json', corrected: ['attractor'] }];
+const at = name => fileURLToPath(new URL('./baseline/' + name, import.meta.url));
+const REF = path.resolve(A.opt('--ref') || at(CURRENT));
 const T = path.resolve(A.opt('--template') || DEFAULT_TEMPLATE);
 const write = o => JSON.stringify(o, null, 1) + '\n';
 
@@ -40,8 +42,12 @@ if (A.flag('--write-draw')) {
 }
 
 const diffs = compare(ref, out, { draw: !A.flag('--no-draw') });
+const kept = [];
+if (!A.opt('--ref')) for (const E of EARLIER) { const old = JSON.parse(fs.readFileSync(at(E.file), 'utf8')), ids = old.order.filter(id => !E.corrected.includes(id));
+  for (const id of ids) for (const part of ['schema', 'simulate']) if (JSON.stringify(old[part][id]) !== JSON.stringify(ref[part][id])) diffs.push(`${id}: ${part} in ${CURRENT} differs from ${E.file}, and ${id} is not listed as corrected`);
+  kept.push(`${ids.length} of them as in ${E.file}`); }
 if (diffs.length) {
   console.log(`BASELINE MISMATCH (${diffs.length})\n  ` + diffs.slice(0, 20).join('\n  ') + (diffs.length > 20 ? `\n  ... and ${diffs.length - 20} more` : ''));
   process.exit(1);
 }
-console.log(`baseline OK: ${ref.order.length} models identical to ${path.basename(REF)} (parameter schema, ${countCases(ref, 'simulate')} simulate cases at defaults and extremes${A.flag('--no-draw') ? '' : `, ${countCases(ref, 'draw')} view draw streams`})`);
+console.log(`baseline OK: ${ref.order.length} models identical to ${path.basename(REF)}${kept.length ? ', ' + kept.join(', ') : ''} (parameter schema, ${countCases(ref, 'simulate')} simulate cases at defaults and extremes${A.flag('--no-draw') ? '' : `, ${countCases(ref, 'draw')} view draw streams`})`);

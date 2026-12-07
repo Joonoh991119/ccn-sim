@@ -345,6 +345,82 @@ if (A.flag('--bundle')) { tag = 'bundle';
   const fb = await q.evaluate(() => document.querySelector('#modelTabs [aria-pressed="true"]').dataset.id);
   check('hash-fallback', fb === 'ddm', `#ddm-nosuchlens opens ${fb}`);
   await q.close(); }
+if (!(byId.ddm && byId.lif && byId.attractor)) skip(['metric-strip', 'pin-link-round-trip', 'sweep-values', 'hover-a-chart-point', 'sweep-link-round-trip', 'sweep-a-switch', 'sweep-charts-filled', 'hover-a-histogram-bar', 'predict-then-check', 'when-shows-a-control', 'text-size-scales-readouts'], "needs the shipped 'ddm', 'lif' and 'attractor' examples (metrics, questions, a switch, a slow sweep)");
+else { tag = 'teach'; const q = await newPage(), wait = ms => q.waitForTimeout(ms), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const chips = pg => pg.evaluate(() => [...document.querySelectorAll('#metrics .metric')].map(e => e.dataset.key + ': ' + e.textContent));
+  const marksAre = (pg, n) => pg.waitForFunction(k => Math.max(0, ...[...document.querySelectorAll('#across canvas')].map(c => ((c.__frames || [])[0]?.marks || []).length)) === k && !document.querySelector('#views .pane.stale'), n, { timeout: 20000 }).then(() => true, () => false);
+  const sweepState = pg => pg.evaluate(() => ({ bar: !document.getElementById('sweepBar').hidden, vals: document.getElementById('sweepVals').value, strip: !document.getElementById('metrics').hidden,
+    panes: [...document.querySelectorAll('#views .plot')].map(c => c.querySelectorAll('.pane.ref').length), tags: [...(document.querySelector('#views .plot')?.querySelectorAll('.reftag') || [])].map(t => t.textContent),
+    charts: [...document.querySelectorAll('#across canvas')].map(c => ((c.__frames || [])[0]?.marks || []).length) }));
+  const typeValues = async (pg, text, n) => { await pg.locator('#sweepVals').fill(text); await pg.locator('#sweepVals').press('Enter'); return marksAre(pg, n); };
+  const all = (a, n) => a.length > 0 && a.every(x => x === n);
+
+  await q.goto(pageUrl(T, '?model=ddm&lens=sim&still=1')); await wait(500);
+  const m0 = await chips(q), shown = await q.evaluate(() => !document.getElementById('metrics').hidden && document.getElementById('across').hidden);
+  const [dl] = await Promise.all([q.waitForEvent('download'), q.locator('#dataBtn').click()]); const saved = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+  await q.locator('#pinBtn').click(); await q.locator('#f_z').fill('2'); await q.locator('#f_z').press('Enter'); await wait(700);
+  const m1 = await chips(q);
+  check('metric-strip', shown && m0.length === 3 && /^err: error rate [\d.]+ %theory [\d.]+ %$/.test(m0[0]) && m0.every(t => !t.includes('→')) && m1.length === 3 && m1.every(t => t.includes(' → ')) && Array.isArray(saved.metrics) && saved.metrics.length === 3 && Number.isFinite(saved.metrics[0].value) && Number.isFinite(saved.metrics[0].theory),
+    `a model with metrics shows them above the views (${m0[0]}); with a pinned result each reads pinned → now (${m1[0]}); Save data writes ${(saved.metrics || []).length} metrics`);
+  await q.locator('#linkBtn').click(); const pinLink = await q.locator('#linkOut').inputValue();
+  const r = await newPage(); await r.goto(pinLink); await r.waitForTimeout(800);
+  const m2 = await chips(r), pinRefs = await r.evaluate(() => document.querySelectorAll('#views .pane.ref').length), pinZ = await r.locator('#f_z').inputValue();
+  check('pin-link-round-trip', /[?&]pin=1\b/.test(pinLink) && /[?&]p\.z=2\b/.test(pinLink) && /[?&]still=1\b/.test(pinLink) && same(m2, m1) && pinRefs > 0 && +pinZ === 2, `"Copy link" with a pinned result gives ${pinLink.slice(pinLink.indexOf('?'))}; opened in a new page it shows the same pinned → now numbers (${m2[0]})`);
+
+  await q.goto('about:blank'); await q.goto(pageUrl(T, '?model=ddm&lens=sim&still=1')); await wait(400);
+  await q.locator('#w_z .fbtn.sweep').click(); const d7 = await marksAre(q, 7), s1 = await sweepState(q);
+  const d3 = await typeValues(q, '0.6, 1, 1.6', 3), s2 = await sweepState(q);
+  const cv = q.locator('#across canvas').first(), bb = await cv.boundingBox(), mk = await cv.evaluate(c => { const f = c.__frames[0], m = f.marks[1]; return { x: f.px + (m.x - f.x[0]) / (f.x[1] - f.x[0]) * f.pw, y: f.py + f.ph / 2, text: m.text }; });
+  await q.mouse.move(bb.x + mk.x, bb.y + mk.y); await wait(120); const hudMark = await q.evaluate(() => document.querySelector('#across .hud b')?.textContent || '');
+  await q.locator('#linkBtn').click(); const sweepLink = await q.locator('#linkOut').inputValue();
+  const d4 = await typeValues(q, '0.5:0.5:2', 4), s3 = await sweepState(q);
+  await q.locator('#sweepEven').click(); const dEven = await marksAre(q, 7), s4 = await sweepState(q);
+  check('sweep-values', d7 && s1.bar && !s1.strip && s1.vals.split(',').length === 7 && all(s1.panes, 4) && s1.charts.length === 3 && d3 && all(s2.panes, 3) && s2.tags.length === 3 && s2.tags[0].startsWith('0.6 ') && d4 && s3.vals === '0.5, 1, 1.5, 2' && all(s3.panes, 4) && dEven && s4.vals === s1.vals,
+    `sweep on a model with metrics: 7 values (${s1.vals}) drawn as ${s1.charts.length} charts and ${s1.panes[0]} panes; typed "0.6, 1, 1.6" gives ${s2.panes[0]} panes (${s2.tags.join(' | ')}); "0.5:0.5:2" gives ${s3.vals}; "even" restores the 7`);
+  check('hover-a-chart-point', hudMark === mk.text && /error rate [\d.]+ %$/.test(hudMark), `hovering a point of a sweep chart reads it: "${hudMark}"`);
+  await r.goto('about:blank'); await r.goto(sweepLink); const dLink = await marksAre(r, 3), s5 = await sweepState(r);
+  check('sweep-link-round-trip', /[?&]sweep=z\b/.test(sweepLink) && /[?&]sv=0\.6%2C1%2C1\.6/.test(sweepLink) && dLink && s5.vals === s2.vals && same(s5.panes, s2.panes) && same(s5.tags, s2.tags), `"Copy link" with a sweep gives ${sweepLink.slice(sweepLink.indexOf('?'))}; opened in a new page it sweeps ${s5.vals}`);
+
+  await r.goto('about:blank'); await r.goto(pageUrl(T, '?model=lif&sweep=refrac&still=1')); const dBool = await marksAre(r, 2), s6 = await sweepState(r), valsHidden = await r.evaluate(() => document.getElementById('sweepVals').hidden);
+  check('sweep-a-switch', dBool && s6.bar && valsHidden && all(s6.panes, 2) && new Set(s6.tags).size === 2, `?sweep=refrac on a switch: one pane per state (${s6.tags.join(' | ')}) and one chart point per state`);
+
+  await r.goto('about:blank'); await r.goto(pageUrl(T, '?model=attractor&sweep=coh&sv=0,8,25&still=1')); const dSlow = await marksAre(r, 3), s7 = await sweepState(r);
+  await r.setViewportSize({ width: 900, height: VIEWPORT.height }); await r.waitForTimeout(500);
+  const fit = await r.evaluate(() => [...document.querySelectorAll('#across canvas')].every(c => { const f = (c.__frames || [])[0]; return f && f.px + f.pw <= c.getBoundingClientRect().width + 1; }));
+  await r.setViewportSize(VIEWPORT);
+  check('sweep-charts-filled', dSlow && all(s7.panes, 3) && s7.charts.length > 0 && s7.charts.some(n => n === 3) && fit, `a sweep of three values whose runs take longer than one task: the charts fill as the panes do (${s7.charts.join(', ')} points), and after the window narrows they are redrawn to fit`);
+
+  await r.goto('about:blank'); await r.goto(pageUrl(T, '?model=ddm&lens=sim&still=1')); await r.waitForTimeout(500);
+  const hist = await r.evaluate(() => { for (const c of document.querySelectorAll('#views canvas')) { const f = (c.__frames || []).find(q => (q.hists || []).length); if (f) { const b = c.getBoundingClientRect(), H = f.hists[0], i = H.counts.indexOf(Math.max(...H.counts)), xv = H.edges[0] + (i + 0.5) * H.binW; return { x: b.left + f.px + (xv - f.x[0]) / (f.x[1] - f.x[0]) * f.pw, y: b.top + f.py + f.ph / 2, top: Math.max(...H.counts) }; } } return null; });
+  if (hist) { await r.mouse.move(hist.x, hist.y); await r.waitForTimeout(120); }
+  const hudBar = await r.evaluate(() => document.querySelector('#views .hud b')?.textContent || '');
+  check('hover-a-histogram-bar', !!hist && / · bar [\d.]+/.test(hudBar), `hovering a histogram reads the bar under the pointer: "${hudBar}"`);
+
+  await q.goto('about:blank'); await q.goto(pageUrl(T, '?model=ddm&lens=trial')); await wait(500);
+  const Q0 = await q.evaluate(() => { const Qn = SIM.MODELS.ddm.questions[0]; return { n: SIM.MODELS.ddm.questions.length, answer: Qn.answer, options: Qn.options.length, set: Qn.set, lens: Qn.lens || null }; });
+  const tryState = () => q.evaluate(() => ({ shown: !document.getElementById('tryBox').hidden, ask: document.getElementById('tryAsk').textContent, why: document.getElementById('tryWhy').hidden ? '' : document.getElementById('tryWhy').textContent, pos: document.getElementById('tryPos').textContent,
+    opts: [...document.querySelectorAll('#tryOpts button')].map(b => ({ text: b.textContent, off: b.disabled })), refs: document.querySelectorAll('#views .pane.ref').length, lens: (document.querySelector('#lensSwitch [aria-pressed="true"]') || {}).dataset?.id || null }));
+  const t0 = await tryState(), wrong = (Q0.answer + 1) % Q0.options;
+  await q.locator('#tryOpts button').nth(wrong).click(); await wait(700);
+  const t1 = await tryState(), m3 = await chips(q), [name, want] = Object.entries(Q0.set)[0], got = await q.locator('#f_' + name).inputValue();
+  await q.locator('#tryNext').click(); await wait(200); const t2 = await tryState(), a2 = await q.evaluate(() => SIM.MODELS.ddm.questions[1].answer);
+  await q.locator('#tryOpts button').nth(a2).click(); await wait(700); const t3 = await tryState();
+  await q.locator('#linkBtn').click(); const qLink = await q.locator('#linkOut').inputValue();
+  await r.goto('about:blank'); await r.goto(qLink); await r.waitForTimeout(600); const posLink = await r.locator('#tryPos').innerText();
+  check('predict-then-check', t0.shown && t0.ask.length > 10 && t0.why === '' && t0.opts.length === Q0.options && t0.opts.every(o => !o.off && !o.text.startsWith('✓')) && t0.refs === 0
+    && /^Not this time\. /.test(t1.why) && t1.opts.every(o => o.off) && t1.opts[Q0.answer].text.startsWith('✓ ') && t1.opts.filter(o => o.text.startsWith('✓')).length === 1 && t1.refs > 0 && (!Q0.lens || t1.lens === Q0.lens) && +got === want && m3.some(t => t.includes(' → '))
+    && t2.pos === `Question 2 of ${Q0.n}` && t2.why === '' && t2.opts.every(o => !o.off) && /^Right\. /.test(t3.why) && /[?&]q=2\b/.test(qLink) && posLink === t2.pos,
+    `a question shows no answer before a choice; a wrong choice says so ("${t1.why.slice(0, 40)}…"), marks the right option, pins the start and sets ${name} = ${got} (${m3[0]}); the next question, answered right, says "${t3.why.slice(0, 6)}"; the link reopens at "${posLink}"`);
+
+  const dir = withFixture('slow.js');
+  await r.goto('about:blank'); await r.goto(pageUrl(dir, '?model=slow')); await r.waitForTimeout(300); const off = await r.evaluate(() => document.getElementById('w_gain').hidden);
+  await r.locator('#f_count button').nth(2).click(); await r.waitForTimeout(300); const on = await r.evaluate(() => document.getElementById('w_gain').hidden);
+  check('when-shows-a-control', off === true && on === false, `a control with when:{count:2} is ${off ? 'hidden' : 'SHOWN'} at the default and ${on ? 'HIDDEN' : 'shown'} once count is option 2`);
+
+  const size = async t => { await r.goto('about:blank'); await r.goto(pageUrl(T, '?model=ddm&lens=sim&still=1&text=' + t)); await r.waitForTimeout(400); return r.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#metrics .metric')).fontSize)); };
+  const f1 = await size(1), f18 = await size(1.8);
+  check('text-size-scales-readouts', f18 > f1 * 1.5, `the metric strip is set in ${f1}px at text size 1 and ${f18}px at 1.8`);
+  await r.close(); await q.close(); }
 const realWarns = warns.filter(w => !/willReadFrequently/.test(w));
 check('console-and-page-errors', errs.length === 0 && realWarns.length === 0, `${errs.length} console errors or page errors, ${realWarns.length} warnings${errs.length || realWarns.length ? ': ' + [...new Set([...errs, ...realWarns])].slice(0, 5).join(' | ') : ''}`);
 check('no-external-requests', reqs.length === 0, `${reqs.length} requests that are not file://${reqs.length ? ': ' + [...new Set(reqs)].slice(0, 5).join(' ') : ''}`);

@@ -113,7 +113,12 @@ one targeted follow-up rather than guessing.
 3. **Build** following the `ccn-sim` skill. Each model built from the paper declares:
    - `source: { cite, doi, equations: [{ text, ref }], deviations: [...] }`
    - `from:` on every parameter (`'paper: Table 1, p. 4'`, `'assumed: ...'`, `'inferred: ...'`)
-   - `presets:` with at least the paper's own values, named for the figure or condition they give
+   - `presets:` with at least the paper's own values, named for the figure or condition they give.
+     A preset is a whole state (the defaults with its `params` on top), so name every value that
+     differs from the defaults
+   - `metrics:` for the measures the paper reports (its dependent variables first), so the page
+     shows the same quantities the paper plots, and `questions:` with `expect` for the effects
+     the paper claims
    If you delegate to the `ccn-sim-builder` agent, **pass it the whole confirmed spec**: reference
    paths, the equations with their references, the parameter table with provenance, the targets,
    the reduction, the screens and the target folder, and say that the folder is already scaffolded.
@@ -124,7 +129,9 @@ one targeted follow-up rather than guessing.
 
 1. **Write the check** in `engine.checks.mjs`: one `t.target(label, paperValue, measured, tolerance,
    'where in the paper')` per target from the spec, plus any closed form or limit the model must
-   satisfy. A model that declares a `source` and has no check **fails** the gate.
+   satisfy. A model that declares a `source` and has no check **fails** the gate. When the measure
+   is one of the model's metrics, take the measured value from `t.metric(id, key, params, seed)`,
+   so the number the gate compares with the paper is the number the page shows.
 2. **Run the gate and write the report**:
    ```bash
    node validate.mjs --report      # writes FIDELITY.md beside the app

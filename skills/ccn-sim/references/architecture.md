@@ -29,7 +29,10 @@ function gaussian(rng){ let u=rng(); if(u<1e-12)u=1e-12; return Math.sqrt(-2*Mat
 const trialRng=(seed,k)=>makeRNG(seed+'#'+k);
 ```
 
-`simulate(p, env)` receives `env = { rng: makeRNG(seed), seed, params }`. Use `env.rng`
+`simulate(p, env)` receives `env = { rng: makeRNG(seed), seed, params }`, and `batch:false` when
+the caller needs the finished result from this one call (a sweep pane, a pinned state restored from
+a link, a question's starting state, every run in the gate). Seed from `env.seed` only; a seed that
+includes a parameter gives each condition its own noise, and a sweep then mixes the two effects. Use `env.rng`
 for one-off draws; use `trialRng(env.seed, k)` so trial *k* is reproducible by index (lets
 an animated view regenerate exactly the trial at the playhead, and makes batches
 deterministic). `npdf(x,μ,σ)` (normal pdf) is also exported for distribution views.
@@ -46,6 +49,16 @@ deterministic). `npdf(x,μ,σ)` (normal pdf) is also exported for distribution v
 | `anim` | – | `{length:(p,data)=>N}` → **continuous** sequential: play/scrub, `ui.head∈[0,N]` (a trial index, a time, an iteration) |
 | `stages` | – | `(p,data)=>[{key,name,about}]` (or a static array) → **process mode**: the playhead steps through the model's named pipeline stages; views switch on `ui.stage`/`ui.stageKey` to reveal each computation in turn |
 | `lenses` | – | `{angleA,angleB,…}` — several ANGLES on the same `simulate()` data (keys are free); each is `{label,about,views,anim?\|stages?}`. The toolbox shows a lens switch and binds the active lens's views + playhead (no recompute on switch). Use instead of top-level `views`/`anim`/`stages`. See the skill's "Angles as first-class UI" + `references/levels.md` |
+
+Optional fields, each checked by the gate when present:
+
+| field | meaning |
+|---|---|
+| `metrics[]` | `{key, label, value:(data,params)=>number\|null, unit?, digits?, about?, theory?:(params)=>number\|null}`. One scalar of the whole run each. Shown as a strip above the views, as `pinned → now` beside a pinned result, as a chart against the swept parameter, and written by **Save data**. `theory` is printed beside the value and drawn dashed in the chart |
+| `questions[]` | `{ask, options[], answer, set, why, from?, lens?, expect?}`. Predict-then-check: the reader answers, the page pins `defaults + from`, applies `set`, opens `lens`, jumps to the end of the playhead and shows `why`. `expect` is `{metric, change:'up'\|'down'}`, `{metric, change:'same', within}` or `{metric, near, within}`, or a list of them |
+| `presets[]` | `{name, params, note?}`. A button per preset; pressing one sets the defaults with `params` on top, and it is lit only in exactly that state. The note of the lit preset is shown under the buttons |
+| `source` | `{cite, doi?, equations:[{text, ref}], deviations?[]}`; every param then needs `from:'paper: …' \| 'assumed: …' \| 'inferred: …'` |
+| `params[].when` | `{other:value}` or `{other:[values]}`: the control is shown only while that holds. The value is still passed to `simulate()` |
 
 `ui = { head, playing, params, frac, stage, stageKey, stages, nStages }`. `head` is the
 continuous playhead (∈[0,length]); `frac = head−⌊head⌋` is within-step progress (use it to
@@ -104,11 +117,15 @@ stages stay drawn, the current one is emphasised. The playhead auto-advances slo
 | `?seed=` | the RNG seed |
 | `?head=N`, `?still=1` | open paused at playhead `N`, or at the last frame |
 | `?text=1.4` | plot text size |
+| `?pin=1`, `?pin.<name>=`, `?pin.seed=` | a pinned result: the defaults with these values, simulated on load |
+| `?sweep=<name>`, `?sv=0.6,1,1.6` | a sweep of that control, and its values when they are not the default ones |
+| `?q=N` | the question shown in the question box |
 
 The query describes the state to **open** with and is applied once; when you then click another tab
 or lens the address becomes the plain `#model-lens` form. The **Copy link** button builds the full
-link (query plus hash) for the current model, lens, seed and every parameter that differs from its
-default.
+link (query plus hash) for the whole screen: model, lens, seed, every parameter that differs from
+its default, the playhead (`head=` when paused part-way, `still=1` at the end), the text size, a
+pinned result, a sweep and its values, and the open question.
 
 ### Pin and compare
 
@@ -117,9 +134,28 @@ page is open. Every view card then shows two panes, the live canvas and the pinn
 dashed edge and a "pinned" tag), side by side, stacked below 700 px. One line above the views names
 what differs ("Pinned → now: <label> a → b, seed x → y"). The reference is drawn by the same
 `draw(g, data, ui)` with the pinned data, at the live stage or the same fraction of the run, and is
-redrawn on resize and text-size change. **Unpin** restores the normal layout. Pins are not part of
-links. Pin is disabled while a `runChunks` computation is loading or after a `simulate()` error. No
+redrawn on resize and text-size change. **Unpin** restores the normal layout. A link carries the
+pin. Pin is disabled while a `runChunks` computation is loading or after a `simulate()` error. No
 model needs any code for it.
+
+### Sweep, metrics and the question box
+
+**sweep** on a control replaces the live view by panes at several values of that control, on shared
+axes; the control itself is not used while the sweep is on, and the others move every pane. A
+numeric control gets four evenly spaced values. When the model declares `metrics` it gets seven:
+four are shown as panes, and all seven feed one chart per metric, the metric against the swept
+control (points, the `theory` curve dashed, the exact value on hover). The bar above the charts
+lists the values and takes others: a list (`0.6, 1, 1.6`), a range (`0:0.25:2`, from:step:to), or
+the values the presets give that control; from 2 to 12 values inside the control's range. On an
+`enum` or `bool` control the sweep is one pane and one point per option. Runs that do not fit in
+one 50 ms task are computed one per task, panes first.
+
+The **metric strip** shows every metric of the live run, each with its `theory` when declared, and
+`pinned → now` while a result is pinned.
+
+The **question box** ("Predict, then check") appears in the rail when the model declares
+`questions`. Answering never locks a control: it pins the starting state and moves the sliders, and
+the reader can go on from there.
 
 ### Naming the page
 
@@ -182,8 +218,12 @@ print the same text. Layers:
    **each lens**. The gate flags a heatmap drawn without a colorbar, a non-finite axis range, a
    non-finite value sampled from `heat`/`image`/`graph` data, and a view that draws only axis
    furniture (no data mark) at the end of its playhead.
-4. **Parameter extremes** — at every control's min and max (including `bool` and `enum` choices)
-   `simulate` stays finite (the returned object is scanned) and every view still draws.
+4. **Parameter extremes and presets** — at every control's min and max (including `bool` and
+   `enum` choices; a control with `when` is run with its condition met) and at every preset,
+   `simulate` stays finite (the whole returned object is scanned), every metric gives a number or
+   `null`, and every view still draws. Extremes are taken one control at a time from the defaults.
+   **Metrics and questions** — every metric gives a number at the defaults, and every question's
+   `expect` holds on three seeds; a question without `expect` is a warning.
 5. **A per-model analytic check** — a property the science guarantees, checked against an
    independent reference where one exists (the drift-diffusion error rate and mean decision time
    against the closed forms; SIR mass conservation; the Bayes-filter trajectory against a second
@@ -196,7 +236,9 @@ print the same text. Layers:
 
 Opt-in regression lock for your own models: `node validate.mjs --snapshot my.json` writes digests of
 `simulate()` at defaults and every extreme; `node validate.mjs --against my.json` fails if any of
-them changed. Use it before a refactor.
+them changed. Use it before a refactor. A digest covers the whole returned object, so a field added
+to the data changes it even when every old number is the same; to show that an edit left the old
+numbers alone, compare them in a check.
 
 The gate biting is the contract that "the math you read is the math that runs." What it cannot see
 is the toolbox running in a browser; open `index.html` for that (see `gui-qc.md`).
@@ -204,7 +246,7 @@ is the toolbox running in a browser; open `index.html` for that (see `gui-qc.md`
 ## The `CCNLIB` library (`modules/ccnlib.js`)
 
 `window.CCNLIB` is an **optional, reusable library** of canonical building blocks
-(`sde, bayes, neuron, decision, rl, psy, efficient, causal, wm, network, osc, belief, vision, attn`)
+(`sde, bayes, neuron, decision, rl, psy, efficient, causal, wm, network, osc, belief, vision, attn, plane`)
 to compose inside `simulate()`. It is deliberately **broader than the shipped examples** — knowledge
 accretes here so the next model is a few lines, not a rebuild. A block (or a function in it, e.g.
 `neuron.izhStep`, `rl.kalman`) being unused by a current example is **intended breadth, not dead code**;

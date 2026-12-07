@@ -9,7 +9,7 @@ model back as a live app: every parameter is a slider, and the model re-runs as 
 
 ![Wong & Wang (2006) Fig. 4B beside the ccn-sim attractor network at zero coherence: one trial per seed rolling into one of the two attractors](docs/pair-attractor.gif)
 
-![Bays, Catalao & Husain (2009) Fig. 2a beside the ccn-sim working-memory model: as set size N grows from 1 to 6 and precision κ falls, the recall-error distribution widens and swap bumps appear](docs/pair-wm.gif)
+![Bays, Catalao & Husain (2009) Fig. 2a beside the ccn-sim working-memory model: at the values the paper fitted for 1, 2, 4 and 6 items (Fig. 3d–f), the recall-error distribution widens and swap bumps appear](docs/pair-wm.gif)
 
 <sub>Left panels are reproduced from the cited papers for comparison: Ratcliff & McKoon (2008) © MIT Press (NIH author
 manuscript, PMC2474742); Wong & Wang (2006) © Society for Neuroscience, CC BY-NC-SA 4.0; Bays, Catalao & Husain (2009) © ARVO (Europe PMC author
@@ -41,7 +41,9 @@ then `/plugin update ccn-sim@joonoh-modeling`. → [Install & use](docs/GUIDE.md
 - **One entry per model.** A model is `params` + `simulate()` + `views`; the sliders, playback and redraw are generated. → [contract](docs/GUIDE.md#the-model-contract--add-your-own-model-in-one-entry)
 - **Gated.** `validate.mjs` re-runs the same `engine.js` with analytic checks. → [validation](docs/GUIDE.md#validation--reproducibility)
 - **Evidence, not a claim.** A model from a paper says where each equation and parameter comes from, its check compares numbers the paper reports with the simulator, and the gate writes a fidelity report (`VERIFIED`, `NOT VERIFIED`, `INCONCLUSIVE`). → [evidence](docs/GUIDE.md#evidence-that-a-model-is-the-papers)
-- **Compare on the same axes.** `sweep` shows every view at four values of a parameter; `Pin` keeps a reference beside the live result; presets load the paper's values. → [using the page](skills/ccn-sim/assets/template/README.md#using-the-page)
+- **Compare on the same axes.** `sweep` runs the model at values you choose for any control and shows the views side by side; `Pin` keeps a reference beside the live result; presets load the paper's values. → [using the page](skills/ccn-sim/assets/template/README.md#using-the-page)
+- **Numbers and questions.** A model declares its metrics (error rate, mean decision time, firing rate) and the page shows them beside their closed form, as `pinned → now`, and as a curve against a swept parameter. "Predict, then check" questions ask before they show, and the gate verifies each answer against the simulation. → [numbers and questions](docs/GUIDE.md#numbers-to-read-questions-to-answer)
+- **Variations in a session.** Ask Claude for a metric, a model option, a phase plane or a question; each is a small edit to the one entry, and `Copy link` hands the exact screen back. → [variations](docs/GUIDE.md#variations-in-a-session)
 - **Lenses.** Each model class is shown as structure, then activity, then statistics. → [levels.md](skills/ccn-sim/references/levels.md)
 - **Zero build.** The app opens from `file://`, with a seeded RNG, linkable state and a one-page bundle. → [GUI tour](docs/GUIDE.md#a-tour-of-the-gui)
 

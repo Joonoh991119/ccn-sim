@@ -72,7 +72,7 @@ and views read `ui.stage`/`ui.stageKey`. `g.flow(ui.stages, ui.stage)` draws the
   to open with given parameters (the **Copy link** button writes that link for you). See "Using
   the page" below for Pin, Sweep, presets, the value readout and saving a view or the data.
 - `modules/ccnlib.js` — optional reusable library (`CCNLIB`: `sde, bayes, neuron, decision, rl, psy,
-  efficient, causal, wm, network, osc, belief, vision, attn`) of canonical building blocks you compose inside `simulate()`.
+  efficient, causal, wm, network, osc, belief, vision, attn, plane`) of canonical building blocks you compose inside `simulate()`.
 - `page.mjs` — reads the script tags of `index.html` the way the browser does; shared by the gate and
   the bundler.
 - `validate.mjs` — the gate. `node validate.mjs` loads what `index.html` loads and checks every model:
@@ -136,9 +136,31 @@ with their references and a tag on each parameter, and the gate holds the model 
 
 - `from` is `'paper: <where>'`, `'assumed: <why>'` or `'inferred: <how>'`. With a `source`, every
   parameter needs one, and `'paper'` must say where.
-- `presets` are named parameter sets shown as buttons above the sliders; values must be in range.
-  They work without a `source` too.
+- `presets` are named states shown as buttons above the sliders; values must be in range. A preset
+  is the defaults with its `params` on top, so it always gives the same screen, and its `note` is
+  shown while it is lit. They work without a `source` too.
 - `deviations` lists what differs from the source: a reduction, a chosen threshold, a time step.
+
+## Give it numbers to read and questions to answer
+
+```js
+      metrics:[ {key:'err', label:'error rate', unit:'%', digits:1, about:'errors ÷ decided trials',
+                 value:(d, p)=> d.decided ? 100*d.errors/d.decided : null,
+                 theory:p=> 100/(1+Math.exp(2*p.A*p.z/(p.c*p.c)))} ],
+      questions:[ {ask:'The bound z doubles. What happens to the error rate?',
+                   options:['It falls', 'It rises', 'It stays the same'], answer:0,
+                   set:{z:2}, lens:'sim', why:'A wider bound needs more evidence, so noise alone reaches the wrong one less often.',
+                   expect:{metric:'err', change:'down'}} ],
+```
+
+- A `metric` is one number of the whole run (`null` where it does not apply). The page prints the
+  metrics above the views, as `pinned → now` beside a pinned result, and as a chart against the
+  swept parameter. `theory` is the closed form, shown beside the simulated value.
+- A `question` is answered before the result is shown: the page pins the starting state (the
+  defaults, with `from` on top), applies `set` and shows `why`. With `expect`, the gate checks on
+  three seeds that the named metric really goes `up` or `down`, stays the `same` (`within`) or ends
+  `near` a value (`within`), so a wrong answer key fails the gate.
+- `when:{rule:1}` on a parameter shows its control only while the control `rule` has that value.
 
 ## Write its check
 
@@ -197,16 +219,19 @@ transcription or the target is wrong.
 |---|---|
 | Sliders | re-run the model; the playhead stays where it is |
 | ● and ↺ on a field | the value differs from its default; ↺ puts it back |
-| Preset buttons | set a named parameter set, for example the paper's values |
-| **sweep** on a field | show every view at 4 values of that parameter, side by side on the same axes. A model that takes long fills the panes one at a time; a pane that waits is dimmed and tagged "not updated yet", and a new slider move drops the runs still waiting |
+| Preset buttons | set a named state (the defaults with the preset's values), for example the paper's values; its note shows underneath |
+| The metric strip | the numbers of this run, each with its closed-form value where the model gives one; `pinned → now` while a result is pinned |
+| **Predict, then check** | pick an answer first; the page then pins the state before the change, applies the change and explains it |
+| **sweep** on a field | show every view at several values of that control, side by side on the same axes (four panes), and each metric against it. Type other values in the bar (`0.6, 1, 1.6` or `0:0.25:2`), or use the presets' values. On a toggle or a choice it compares the options. A model that takes long fills the panes one at a time; a pane that waits is dimmed and tagged "not updated yet", and a new slider move drops the runs still waiting |
 | **Pin** | keep the current result beside the live one, on the same axes, with a line naming what changed |
 | | Curves and histograms share axes and bar scale. Rasters, heatmaps, images and category bars keep each pane's own axes |
 | **New sample** | draw again with a new seed and the same parameters |
-| Hover a plot | read the x and y values under the pointer |
+| Hover a plot | read the x and y values under the pointer, the value of a heatmap cell, the height of a histogram bar, or the exact point of a sweep chart |
+| **Copy link** | a link to this screen: model, lens, parameters, seed, playhead, text size, a pinned result, a sweep and its values |
 | **PNG** on a view | save that view (with its pinned or swept panes) as an image |
-| **Save data** | a JSON file with the model, parameters, seed, source and the simulated data |
+| **Save data** | a JSON file with the model, parameters, seed, source, metrics and the simulated data (and those of each pinned or swept pane) |
 | Space, ← →, Home, End | play or pause, step, jump (not while a field has focus; click a plot first) |
-| **Text size** | scale every label, for talks |
+| **Text size** | scale every plot label, the metric strip, the pane tags and the readouts, for talks |
 
 ## Heavy screens — `runChunks`
 

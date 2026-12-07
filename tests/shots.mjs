@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { args, DEFAULT_TEMPLATE, launch } from './lib/harness.mjs';
+import { args, DEFAULT_TEMPLATE, launch, loadTemplate } from './lib/harness.mjs';
 
 const A = args();
 if (!A.opt('--pw')) { console.error('usage: node tests/shots.mjs --pw <dir with node_modules/playwright> [--template <dir>] [--channel <chrome|chromium>] [--only png|gif|pairs] [--python <bin>] [--font <ttf>] [--ffmpeg <bin>] [--all <dir> [--before <dir>]]'); process.exit(2); }
@@ -26,15 +26,18 @@ const GALLERY = [
   ['bayes-sweep', '?model=bayes&still=1', async p => { await p.locator('#w_sigma_m .fbtn.sweep').click(); await settle(p); }],
   ['ddm-pin', '?model=ddm&lens=sim&still=1', async p => { await p.locator('#pinBtn').click(); await setField(p, 'A', 2); }],
   ['attractor-source', '?model=attractor&lens=structure&still=1', async p => { await p.locator('#sourceBox > summary').click(); await p.locator('#sourceBox').evaluate(el => el.scrollIntoView()); await settle(p); }],
+  ['ddm-metrics', '?model=ddm&lens=sim&sweep=z&still=1', async p => { await swept(p, 7); }],
+  ['ddm-question', '?model=ddm&lens=sim&still=1', async p => { await p.locator('#tryOpts button').first().click(); await p.locator('#tryBox').evaluate(el => el.scrollIntoView({ block: 'center' })); await settle(p); }],
 ];
 const SETTLE_MS = 900;
 const settle = async p => { await p.waitForFunction(() => !document.querySelector('#views .pane.stale')); await p.waitForTimeout(SETTLE_MS); };
+const swept = async (p, n) => { await p.waitForFunction(k => [...document.querySelectorAll('#across canvas')].some(c => ((c.__frames || [])[0]?.marks || []).length === k), n); await settle(p); };
 const setField = async (p, name, value) => { await p.locator('#f_' + name).fill(String(value)); await p.locator('#f_' + name).press('Enter'); await settle(p); };
-const PAIR = { view: { width: 1180, height: 640 }, scale: 2, text: 1.35, frameMs: 160, stepMs: 1300, holdMs: 1800, kappa1: 30, powerLaw: 0.74 };
+const PAIR = { view: { width: 1180, height: 640 }, scale: 2, text: 1.35, frameMs: 160, stepMs: 1300, holdMs: 1800 };
 const PAIRS = [
   { name: 'ddm', q: '?model=ddm&lens=sim', paper: 'ratcliff2008-fig1.png', paperLabel: 'Ratcliff & McKoon (2008), Fig. 1', guiLabel: 'drift-diffusion · Simulation lens', frames: 18 },
   { name: 'attractor', q: '?model=attractor&lens=landscape&p.coh=0', paper: 'wongwang2006-fig4b.png', paperLabel: 'Wong & Wang (2006), Fig. 4B', guiLabel: "attractor network, c' = 0", variants: ['s1', 's2', 's8', 's3', 's9', 's4'].map(s => ({ q: `&seed=${s}`, label: `trial seed ${s}` })) },
-  { name: 'wm', q: '?model=wm', paper: 'bays2009-fig2a.png', paperLabel: 'Bays, Catalao & Husain (2009), Fig. 2a', guiLabel: `working memory, κ = ${PAIR.kappa1} · N^−${PAIR.powerLaw}`, variants: [1, 2, 4, 6].map(n => { const k = Math.round(PAIR.kappa1 * n ** -PAIR.powerLaw); return { q: `&p.N=${n}&p.kappa=${k}`, label: `N = ${n} · κ = ${k}` }; }), cards: [2, 3], view: { width: 1280, height: 900 } },
+  { name: 'wm', q: '?model=wm', paper: 'bays2009-fig2a.png', paperLabel: 'Bays, Catalao & Husain (2009), Fig. 2a', guiLabel: 'working memory, the presets of Fig. 3d–f', variants: loadTemplate(T).SIM.MODELS.wm.presets.map(P => ({ q: Object.entries(P.params).map(([k, v]) => `&p.${k}=${v}`).join(''), label: P.name })), cards: [2, 3], view: { width: 1280, height: 900 } },
 ];
 const VIEW = { width: 1340, height: 815 };
 
