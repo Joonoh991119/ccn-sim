@@ -223,7 +223,8 @@ print the same text. Layers:
    `simulate` stays finite (the whole returned object is scanned), every metric gives a number or
    `null`, and every view still draws. Extremes are taken one control at a time from the defaults.
    **Metrics and questions** — every metric gives a number at the defaults, and every question's
-   `expect` holds on three seeds; a question without `expect` is a warning.
+   `expect` holds on eight seeds (the page's default seed first); a question without `expect` is a
+   warning.
 5. **A per-model analytic check** — a property the science guarantees, checked against an
    independent reference where one exists (the drift-diffusion error rate and mean decision time
    against the closed forms; SIR mass conservation; the Bayes-filter trajectory against a second

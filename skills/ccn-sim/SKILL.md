@@ -177,10 +177,14 @@ iteration). Read `references/architecture.md` for the full contract and runtime.
   with `t.metric(id, key, overrides, seed)`. Put a number in a metric, not only in a plot title.
 - **`questions` are predict-then-check.** The reader picks an option; the page pins the starting
   state (`from` over the defaults), applies `set`, opens `lens`, and shows `why`. `expect` is what
-  makes the answer checked rather than asserted: the gate runs both states on three seeds and
-  requires each named metric to go `up`, `down`, stay the `same` (`within`), or end `near` a value
-  (`within`). A question without `expect` is a warning. Write the wrong options as the
-  misconceptions a reader really has.
+  makes the answer checked rather than asserted: the gate runs both states on eight seeds (the
+  page's default seed first) and requires each named metric to go `up`, `down`, stay the `same`
+  (`within`), or end `near` a value (`within`). A question without `expect` is a warning. The
+  reader answers on their own seed, so base `expect` on a metric that does not hang on one sample:
+  a share over many trials or cues, or an average over the late part of a run, not one final value.
+  Eight seeds do not catch an `expect` that fails one time in twenty; try a few hundred seeds before
+  shipping a question. When the reader's sample misses the `expect`, the page says so beside the
+  answer. Write the wrong options as the misconceptions a reader really has.
 - **`presets` are whole states.** A preset is the defaults with its `params` on top, so the same
   preset always gives the same screen; two presets that give the same state fail the gate.
 
@@ -336,7 +340,7 @@ must be able to fail: "the output is finite" and `t.ok(true)` are not checks.
   warns that no number from the source is checked.
 - A model without a `source` and without a check is a counted warning.
 - Every `metric` must give a number at the defaults and a number or `null` at each extreme and
-  preset; every `question` with `expect` must hold on three seeds. A control with `when` is run at
+  preset; every `question` with `expect` must hold on eight seeds, the page's default seed first. A control with `when` is run at
   its extremes with its condition met.
 - `--report` writes `FIDELITY.md`: per sourced model its equations and references, the parameter
   table with provenance, paper value against simulator value, deviations, and a status

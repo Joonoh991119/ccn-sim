@@ -213,7 +213,7 @@ const S={ modelId:SIM.MODEL_ORDER[0], params:{}, seed:DEFAULT_SEED, data:null, s
   mem:{}, lensMem:{},
   views:[], canvases:[], anim:null, length:1, maxHead:1, head:1, playing:false, speed:SPEED.anim.value, speedMode:null, lastT:null, rafId:0, gen:0, suppress:false,
   stageMode:false, stageList:null, lens:null, lensKeys:null, loading:false,
-  pins:{}, sweeps:{}, sweepVals:{}, points:[], acrossKey:null, tryAt:{}, tried:{}, speedOwn:false, bootPin:null, refs:[], bound:null, resume:null, sweepKey:null, sweepRuns:new Map(), simMs:0, spent:0, pump:0, cards:null };
+  pins:{}, sweeps:{}, sweepVals:{}, points:[], acrossKey:null, tryAt:{}, tried:{}, missed:{}, speedOwn:false, bootPin:null, refs:[], bound:null, resume:null, sweepKey:null, sweepRuns:new Map(), simMs:0, spent:0, pump:0, cards:null };
 function activeSpec(){ return (S.model&&S.model.lenses&&S.lens) ? S.model.lenses[S.lens] : S.model; }
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const defaultsOf=m=>{ const p={}; (m.params||[]).forEach(s=>{ p[s.name]=s.default; }); return p; };
@@ -328,14 +328,20 @@ function buildTry(){ const qs=S.model.questions||[], box=$('#tryBox'), id=S.mode
   $('#tryAsk').textContent=Qn.ask; opts.innerHTML='';
   Qn.options.forEach((text,i)=>{ const b=document.createElement('button'); b.type='button'; b.className='chip'+(done!=null && i===Qn.answer ? ' right' : ''); b.textContent=(done!=null && i===Qn.answer ? '✓ ' : '')+text; b.setAttribute('aria-pressed', done===i); b.disabled=done!=null;
     b.onclick=()=>answerTry(k,i); opts.appendChild(b); });
-  why.hidden=done==null; why.textContent = done==null ? '' : (done===Qn.answer ? 'Right. ' : 'Not this time. ')+Qn.why+' The result before the change is pinned beside the result after it.';
+  why.hidden=done==null; why.textContent = done==null ? '' : (done===Qn.answer ? 'Right. ' : 'Not this time. ')+Qn.why+' The result before the change is pinned beside the result after it.'+missedNote(S.missed[id+'/'+k]);
   $('#tryPos').textContent='Question '+(k+1)+' of '+qs.length; $('#tryPrev').disabled=k===0; $('#tryNext').disabled=k===qs.length-1; }
 function answerTry(k, choice){ const id=S.modelId, Qn=S.model.questions[k], start={...defaultsOf(S.model), ...(Qn.from||{})};
   S.tried[id+'/'+k]=choice; delete S.sweeps[id]; S.seed=seedValue(); const run=sweepRun(start, S.seed);
   if(run.failed) delete S.pins[id]; else S.pins[id]={ params:start, seed:S.seed, data:run.data };
   if(Qn.lens && S.model.lenses && has(S.model.lenses,Qn.lens) && S.lens!==Qn.lens) switchLens(Qn.lens);
-  S.cards=null; setParams({...start, ...Qn.set}); stopPlayback(); S.head=S.maxHead; drawAll(); readout(); buildTry();
-  say((choice===Qn.answer?'Right. ':'Not this time. ')+Qn.why); }
+  S.cards=null; setParams({...start, ...Qn.set}); stopPlayback(); S.head=S.maxHead; drawAll(); readout();
+  S.missed[id+'/'+k]=missedOn(Qn, run.failed ? null : run.data, start, S.simError ? null : S.data, S.dataParams); buildTry();
+  say((choice===Qn.answer?'Right. ':'Not this time. ')+Qn.why+missedNote(S.missed[id+'/'+k])); }
+function missedOn(Qn, before, start, after, end){ if(!before || !after) return null;
+  const off=[].concat(Qn.expect||[]).map(e=>{ const M=metricsOf().find(q=>q.key===e.metric); if(!M) return null; const va=metricValue(M,before,start), vb=metricValue(M,after,end);
+    return SIM.expectHeld(e,va,vb) ? null : M.label+' '+fmtMetric(M,va)+' → '+fmtMetric(M,vb); }).filter(Boolean);
+  return off.length ? { seed:S.seed, off } : null; }
+const missedNote=m=>m ? ' This sample (seed '+m.seed+') does not show it: '+m.off.join('; ')+'. Change the seed to draw another sample.' : '';
 function setParams(over){ S.suppress=true; Object.assign(S.params, over); buildFields(); S.suppress=false; recompute(true); }
 function buildSource(m){ const box=$('#sourceBox'), src=m.source; box.hidden=!src; if(!src) return;
   const cite=$('#sourceCite'); cite.textContent=src.cite; if(src.doi){ const d=document.createElement('span'); d.className='doi'; d.textContent=' doi:'+src.doi; cite.appendChild(d); }

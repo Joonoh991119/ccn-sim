@@ -3,7 +3,7 @@
   const SIM = global.SIM, { makeRNG, gaussian, trialRng, npdf } = SIM;
   const TH = ()=> global.Plot.TH;
   const HIST = (v,b,lo,hi,q)=> global.Plot.histify(v,b,lo,hi,q);
-  const HOPFIELD_SAME=0.95;
+  const HOPFIELD_SAME=0.95, HOPFIELD_CUES=50, HOPFIELD_SWEEPS=8;
   function hopfieldRest(d){ const st=d.states[d.nF-1]; let best=0, at=0; d.patterns.forEach((q,i)=>{ let o=0; for(let u=0;u<d.N;u++) o+=st[u]*q[u]; o/=d.N; if(Math.abs(o)>Math.abs(best)){ best=o; at=i; } });
     return best>=HOPFIELD_SAME ? 'resting on stored memory '+(at+1)+(at ? '' : ', the target') : best<=-HOPFIELD_SAME ? 'resting on the reverse of stored memory '+(at+1) : 'resting on a state that is none of the stored memories'; }
   const ATTRACTOR_TRIALS=100, ATTRACTOR_GRID=41, ATTRACTOR_ARROWS=10, ATTRACTOR_BINS=40;
@@ -849,11 +849,12 @@
       ],
       metrics:[
         {key:'overlap', label:'final overlap with the target', digits:2, about:'(1/N)·Σ sᵢ·ξᵢ between the settled state and the cued memory: 1 is perfect recall, 0 is unrelated.', value:d=>d.finalOv},
+        {key:'recall', label:'cues recalled', unit:'%', digits:0, about:'Share of '+HOPFIELD_CUES+' fresh cues, each corrupted by the same fraction, that settle on the target itself (overlap ≥ '+HOPFIELD_SAME+'; its reverse does not count). One cue can be lucky; fifty show the rule.', value:d=>100*d.recall},
         {key:'load', label:'load (patterns ÷ units)', digits:3, about:'Stored patterns divided by the number of units N.', value:d=>d.load},
       ],
       questions:[
-        {ask:'Half of the cue’s units are flipped (corruption 0.5). Does the network recall the target?', options:['No: such a cue is no closer to the target than to its reverse, so the state ends far from the target', 'Yes: the weights still hold the memory, so any cue falls into it', 'Yes, but it takes more sweeps', 'It never settles: the energy keeps changing'], answer:0, lens:'recall', set:{cueFlip:0.5},
-          why:'Recall follows the energy downhill from where the cue starts. A cue with half its units flipped has an overlap near 0 with the target, so nothing pulls it toward the target rather than toward its reverse or another memory. It still settles: the energy still falls.', expect:{metric:'overlap', near:0, within:0.5}},
+        {ask:'Half of the cue’s units are flipped (corruption 0.5). Does the network recall the target?', options:['Rarely: such a cue is no closer to the target than to its reverse or the other memories, so most cues settle somewhere else', 'Yes: the weights still hold the memory, so any cue falls into it', 'Yes, but it takes more sweeps', 'It never settles: the energy keeps changing'], answer:0, lens:'recall', set:{cueFlip:0.5},
+          why:'Recall follows the energy downhill from where the cue starts. A cue with half its units flipped has an overlap near 0 with the target, so nothing pulls it toward the target rather than toward its reverse or another memory. It still settles: the energy still falls. Now and then one cue lands on the target by chance, which is why the count over many cues is the answer.', expect:[{metric:'recall', change:'down'}, {metric:'recall', near:0, within:20}]},
       ],
       simulate:(p, env)=>{ const NET=global.CCNLIB.network, side=8, N=side*side, nStore=Math.max(1,Math.round(p.nStore));
         const rpat=(k)=>{ const r=makeRNG(env.seed+'#pat'+k), v=new Int8Array(N); for(let i=0;i<N;i++) v[i]= r()<0.5?-1:1; return v; };
@@ -862,14 +863,17 @@
         const W=NET.hopfieldStore(patterns, N), target=patterns[0], nflip=Math.round(p.cueFlip*N);
         const rng=makeRNG(env.seed+'#cue'), cue=Int8Array.from(target); { const idx=shuffle(rng); for(let f=0;f<nflip;f++) cue[idx[f]]*=-1; }
         const states=[Array.from(cue)], energies=[NET.hopfieldEnergy(W,cue,N)], ovs=[NET.overlap(cue,target,N)];
-        let s=Int8Array.from(cue); for(let sw=0;sw<8;sw++){ NET.hopfieldStep(W,s,N,shuffle(rng)); states.push(Array.from(s)); energies.push(NET.hopfieldEnergy(W,s,N)); ovs.push(NET.overlap(s,target,N));
+        let s=Int8Array.from(cue); for(let sw=0;sw<HOPFIELD_SWEEPS;sw++){ NET.hopfieldStep(W,s,N,shuffle(rng)); states.push(Array.from(s)); energies.push(NET.hopfieldEnergy(W,s,N)); ovs.push(NET.overlap(s,target,N));
           if(NET.overlap(states[states.length-1],states[states.length-2],N)>0.999) break; }
+        let recalled=0; for(let c=0;c<HOPFIELD_CUES;c++){ const rr=makeRNG(env.seed+'#rec'+c), st=Int8Array.from(target), idx=shuffle(rr); for(let f=0;f<nflip;f++) st[idx[f]]*=-1;
+          for(let sw=0;sw<HOPFIELD_SWEEPS;sw++){ const before=Int8Array.from(st); NET.hopfieldStep(W,st,N,shuffle(rr)); if(NET.overlap(st,before,N)>0.999) break; }
+          if(NET.overlap(st,target,N)>=HOPFIELD_SAME) recalled++; }
         const sweep=[]; for(let m=1;m<=20;m++){ const pats=[]; for(let k=0;k<m;k++) pats.push(rpat(k)); const Wm=NET.hopfieldStore(pats,N);
           let acc=0; const trials=Math.min(m,5); for(let t=0;t<trials;t++){ const tg=pats[t], st=Int8Array.from(tg), rr=makeRNG(env.seed+'#cap'+m+'_'+t), id2=shuffle(rr); for(let f=0;f<nflip;f++) st[id2[f]]*=-1;
             for(let sw=0;sw<6;sw++) NET.hopfieldStep(Wm,st,N,shuffle(rr)); if(Math.abs(NET.overlap(st,tg,N))>0.95) acc++; }
           sweep.push([m/N, acc/trials]); }
         let Wmax=1e-9; for(let t=0;t<W.length;t++) Wmax=Math.max(Wmax,Math.abs(W[t]));
-        return { side, N, nStore, patterns, W, Wmax, target, cue:Array.from(cue), states, energies, ovs, nF:states.length, sweep, cap:0.138, load:nStore/N, finalOv:ovs[ovs.length-1] };
+        return { side, N, nStore, patterns, W, Wmax, target, cue:Array.from(cue), states, energies, ovs, nF:states.length, sweep, cap:0.138, load:nStore/N, finalOv:ovs[ovs.length-1], recall:recalled/HOPFIELD_CUES };
       },
       lenses:{
         structure:{ label:'Structure', about:'the symmetric weight matrix W = Σ ξξᵀ — the stored memories ARE the connectivity',
@@ -919,12 +923,12 @@
         {name:'noise', label:'Phase noise', min:0, max:1, step:0.01, default:0.1},
       ],
       metrics:[
-        {key:'r', label:'synchrony r at the end', digits:2, about:'Length of the mean phase vector: 0 is incoherent, 1 is fully synchronised.', value:d=>d.rFinal},
+        {key:'r', label:'synchrony r, last quarter', digits:2, about:'Length of the mean phase vector, averaged over the last quarter of the run: 0 is incoherent, 1 is fully synchronised. Averaging keeps one lucky or unlucky moment from deciding the number.', value:d=>{ const tail=d.rt.slice(Math.floor(d.rt.length*3/4)); return tail.reduce((a,b)=>a+b,0)/tail.length; }},
         {key:'Kc', label:'critical coupling K_c', digits:2, about:'σ·√(8/π), the mean-field threshold for Gaussian natural frequencies of spread σ.', value:d=>d.Kc},
       ],
       questions:[
         {ask:'The coupling K drops from 3 to 0.5, below the critical coupling K_c ≈ 1.6. What happens to the synchrony r?', options:['It stays low: the oscillators keep their own frequencies', 'It still rises to nearly 1, only more slowly', 'It settles at about half its former value', 'It oscillates between 0 and 1'], answer:0, lens:'dynamics', set:{K:0.5},
-          why:'Below K_c the pull toward the mean phase is weaker than the spread of natural frequencies, so no group locks together. What is left of r is the chance alignment of a finite number of oscillators.', expect:{metric:'r', near:0.2, within:0.15}},
+          why:'Below K_c the pull toward the mean phase is weaker than the spread of natural frequencies, so no group locks together. What is left of r is the chance alignment of a finite number of oscillators, about 0.1 for 80 of them.', expect:{metric:'r', near:0.15, within:0.15}},
         {ask:'The spread of natural frequencies σ triples, from 1 to 3, with K still at 3. What happens to the synchrony r?', options:['It is lost: K_c rises with σ and is now above K', 'Nothing changes: K is the same', 'It rises: a wider spread gives more oscillators near the mean', 'It falls a little'], answer:0, lens:'dynamics', set:{spread:3},
           why:'The critical coupling is proportional to the spread: K_c = σ·√(8/π). Tripling σ moves K_c from about 1.6 to about 4.8, above the coupling of 3.', expect:[{metric:'r', change:'down'}, {metric:'Kc', change:'up'}]},
       ],
