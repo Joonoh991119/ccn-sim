@@ -87,7 +87,35 @@ is captured again as `tests/baseline/v2.3.0.json` with the attractor listed as c
 
 ### Evidence
 
-EVIDENCE_PLACEHOLDER
+- Each item was reproduced on 2.2.1 first. The gate passed `{near:0, within:1e12}`, a `set` equal to
+  the start, an `answer` moved to a contradicting option, a `when` cycle, `when:{…:[]}`, a `when`
+  value off the slider's steps and two presets that differ in a hidden control. In Chrome, one slider
+  move with a sweep of 12 values made 13 runs; `0:0.1:2` kept 0 to 1.1; a throw at the control's own
+  value replaced the sweep; a hidden swept control left no way out but Pin; a parameter named `seed`
+  overwrote `pin.seed`; `theory` was evaluated at n = 1.117, 1.233, …; the address stayed on the old
+  lens after a question. `plane.fixedPoints` called the centre of dx = y, dy = −x `unstable`, returned
+  seven `stable` points for dx = 0, dy = −y, and found one of three fixed points of a flow scaled by
+  1e-8. The report of a double root coming back as three points was not reproduced: dx = x², dy = −y
+  gave one point, labelled `stable`.
+- `node tests/run.mjs --browser`: 7 steps passed in 438 s. The gate takes 12.7 s (11.6 s before).
+- Mutations: 76 (62 before), 73 killed by the gate, 2 more by the baseline, 1 more by the browser
+  smoke, none survived. The 14 new ones are all killed by the gate: a band that cannot fail, a `set`
+  that changes nothing, an answer moved, a wrong option that holds, an `expect` on the question, a
+  `when` cycle, an empty `when` list, a `when` value off the steps, presets that differ in a hidden
+  control, a parameter named `seed`, a metric that is NaN between the ends, and three in
+  `plane.fixedPoints` (centre called unstable, degenerate missed, absolute tolerance).
+- Browser smoke: 66 checks passed, eight of them new: `sweep-no-live-run`, `sweep-too-many-values`,
+  `save-data-in-a-sweep`, `sweep-past-a-failing-value`, `pin-from-a-sweep`, `sweep-off-button`,
+  `theory-at-whole-numbers` and `counted-fixture-errors`; `predict-then-check` also requires the address to follow the lens.
+- `node tests/questions.mjs --seeds 300`: on 300 seeds, for all 18 questions, the answer's claim
+  failed on none and no wrong option's claim held on any.
+- Baseline: `tests/baseline/v2.3.0.json` was captured from `git archive 3216d10`. Against
+  `v2.2.1.json` the schema and draw sections are identical and two `simulate` digests of the
+  attractor differ (`coh=40`, `Jc=0`).
+- `docs/shots/bayes-sweep.png` and `docs/shots/ddm-metrics.png` were regenerated (the sweep bar has a
+  new button). The other shots and the three pair GIFs were regenerated and differ by no pixel, or by
+  anti-aliasing only, so they are not committed again.
+- Not run: the evals (`claude plugin eval`), and any browser other than Chrome.
 
 ### Known and not done
 

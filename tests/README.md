@@ -11,7 +11,7 @@ node tests/run.mjs --browser    # ... plus the headless-Chrome smoke test
 
 | File | What it proves | Needs |
 |---|---|---|
-| `baseline.mjs` | The 21 shipped examples behave as they did at v2.2.1, 20 of them as at v2.2.0 and 19 as at v1.21.1: same parameter ids, ranges and defaults; the same numbers out of `simulate()` at defaults and at every control's min and max; the same drawing through the real `plot.js` (draws are recorded at default parameters only, at the start and end of the playhead; a drawing error that only shows away from the defaults is not caught here). | Node |
+| `baseline.mjs` | The 21 shipped examples behave as they did at v2.3.0, 20 of them as at v2.2.1, and 19 as at v2.2.0 and at v1.21.1: same parameter ids, ranges and defaults; the same numbers out of `simulate()` at defaults and at every control's min and max; the same drawing through the real `plot.js` (draws are recorded at default parameters only, at the start and end of the playhead; a drawing error that only shows away from the defaults is not caught here). | Node |
 | `mutations.mjs` | The gate bites: 76 deliberate wrong-math or broken-app edits, each of which some layer must catch. | Node |
 | `questions.mjs` | How often each question's claims go the wrong way: every option's `expect` on `--seeds N` seeds (200 by default), with the share of seeds on which the answer's claim fails and on which a wrong option's claim holds. Slow (about 3 minutes for 300 seeds), so it is not part of `run.mjs`; run it before a release that touches a question. | Node |
 | `bare-app.mjs` | The template works without its examples: with none it fails clearly (gate) and shows an empty state (page); the minimal model and check in the template README are real code; deleting one example leaves the gate green; a model of yours with an example's id hides that example and its check with a warning; `env.params` reaches `simulate()` in the gate as on the page; a throw for one seed only, and two `#model-lens` links that collide, fail the gate; `bundle()` inlines an unquoted `<script src=…>` and `bundleProblems()` reports a relative CSS `url()`. | Node (+ Playwright with `--pw`) |
@@ -25,21 +25,23 @@ node tests/run.mjs --browser    # ... plus the headless-Chrome smoke test
 | `fixtures/slow.js` | A model whose `simulate()` takes a set number of milliseconds and counts its runs, so a sweep of a heavy model has a test; its `enum` has labels made of digits. | |
 | `fixtures/broken.js` | A model whose `simulate()` throws or returns nothing on demand, so the error display has a test. | |
 | `fixtures/counted.js` | A model with a metric that records the value of every run and every call of its `theory`, throws below a floor, and has a control behind `when`, so the sweep has tests for what it runs. | |
-| `baseline/v2.2.1.json` | The reference digests. | |
-| `baseline/v2.2.0.json`, `baseline/v1.21.1.json` | Earlier references. Every example not corrected since must still match them. | |
+| `baseline/v2.3.0.json` | The reference digests. | |
+| `baseline/v2.2.1.json`, `baseline/v2.2.0.json`, `baseline/v1.21.1.json` | Earlier references. Every example not corrected since must still match them. | |
 
 ## The baseline
 
-`baseline/v2.2.1.json` was captured **once**, from a pristine `git archive 71b09e2` (v2.2.1), never
+`baseline/v2.3.0.json` was captured **once**, from a pristine `git archive 3216d10` (v2.3.0), never
 from a working tree. For each model it stores the parameter schema, a digest of every number
 `simulate()` returns (FNV-1a over `toPrecision(10)`, seed `seed-1`, `batch:false`) at defaults and at
 each control's two extremes (183 cases), and a digest of the canvas op stream of every view at the
 start and end of its playhead (176 draws).
 
-It replaces `baseline/v2.2.0.json` (`git archive 86c4ff5`), which replaced `baseline/v1.21.1.json`
-(`git archive 4517c70`); both stay in the tree. 2.2.0 corrected how the attractor example decides a
-trial, and 2.2.1 added a recall rate to the Hopfield example (see `CHANGELOG.md`), so those examples'
-`simulate()` digests differ. `baseline.mjs` names them in `EARLIER` and fails if the `schema` or
+It replaces `baseline/v2.2.1.json` (`git archive 71b09e2`), which replaced `baseline/v2.2.0.json`
+(`git archive 86c4ff5`), which replaced `baseline/v1.21.1.json` (`git archive 4517c70`); all three
+stay in the tree. 2.2.0 corrected how the attractor example decides a trial, 2.2.1 added a recall
+rate to the Hopfield example, and 2.3.0 refined the roots `CCNLIB.plane.fixedPoints` returns, which
+moves the attractor's fixed points in the eleventh digit at two of its extremes (see `CHANGELOG.md`),
+so those examples' `simulate()` digests differ. `baseline.mjs` names them in `EARLIER` and fails if the `schema` or
 `simulate` section of any other example differs between the files: a new reference cannot quietly
 move a model that was not corrected.
 

@@ -122,7 +122,7 @@ claude plugin validate .
 ```
 
 - The gate must pass at every commit and may only get stricter.
-- `tests/baseline/v2.2.0.json` locks the numbers and drawing of the 21 examples (20 of them still as in `v1.21.1.json`). A difference in its
+- `tests/baseline/v2.3.0.json` locks the numbers and drawing of the 21 examples (19 of them still as in `v1.21.1.json`). A difference in its
   schema or simulate sections is a behaviour change: allowed only as a verified correction, with the
   evidence in the commit and in CHANGELOG.md. The draw section is re-recorded only in a commit that
   deliberately changes drawing, together with `node tests/shots.mjs --pw <dir>` for the gallery and the README paper-vs-GUI GIFs.

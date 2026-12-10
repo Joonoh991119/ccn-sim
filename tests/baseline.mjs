@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { loadTemplate, capture, compare, countCases, args, DEFAULT_TEMPLATE, SEED, CANVAS } from './lib/harness.mjs';
 
 const A = args();
-const CURRENT = 'v2.2.1.json', EARLIER = [{ file: 'v2.2.0.json', corrected: ['hopfield'] }, { file: 'v1.21.1.json', corrected: ['attractor', 'hopfield'] }];
+const CURRENT = 'v2.3.0.json', EARLIER = [{ file: 'v2.2.1.json', corrected: ['attractor'] }, { file: 'v2.2.0.json', corrected: ['attractor', 'hopfield'] }, { file: 'v1.21.1.json', corrected: ['attractor', 'hopfield'] }];
 const at = name => fileURLToPath(new URL('./baseline/' + name, import.meta.url));
 const REF = path.resolve(A.opt('--ref') || at(CURRENT));
 const T = path.resolve(A.opt('--template') || DEFAULT_TEMPLATE);
