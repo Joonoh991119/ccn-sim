@@ -260,23 +260,53 @@ if (byId.ddm) { tag = 'query-params'; await p.goto(pageUrl(T, '?model=ddm&p.z=2&
     let last = performance.now(), gap = 0; const iv = setInterval(() => { const n = performance.now(); gap = Math.max(gap, n - last); last = n; }, 5);
     while (st().includes('wait') && performance.now() - t0 < 8000) await new Promise(r => setTimeout(r, 10));
     clearInterval(iv); return { block: Math.round(block), first, markedFirst, markedDone: marked(), done: st(), runs: window.__slowRuns - runs0, gap: Math.round(gap), said: document.getElementById('live').textContent }; });
-  check('sweep-heavy-model', a.first.length === 4 && a.first.every(x => x === 'wait') && a.markedFirst === 4 && a.markedDone === 0 && a.done.every(x => x === 'drawn') && a.runs === 5 && a.block < 2.5 * SIM_MS && a.gap < 2.5 * SIM_MS && /Sweep ready/.test(a.said),
-    `a model whose simulate() takes ${SIM_MS} ms: turning sweep on holds the page for ${a.block} ms (the live run), the 4 panes wait (${a.first.join(',')}), each tagged "not updated yet" (${a.markedFirst}, then ${a.markedDone}), and are filled one per task, longest pause ${a.gap} ms, ${a.runs} runs; before, one task ran all five`);
+  check('sweep-heavy-model', a.first.length === 4 && a.first.every(x => x === 'wait') && a.markedFirst === 4 && a.markedDone === 0 && a.done.every(x => x === 'drawn') && a.runs === 4 && a.block < SIM_MS / 2 && a.gap < 2.5 * SIM_MS && /Sweep ready/.test(a.said),
+    `a model whose simulate() takes ${SIM_MS} ms: turning sweep on holds the page for ${a.block} ms (no run in that task), the 4 panes wait (${a.first.join(',')}), each tagged "not updated yet" (${a.markedFirst}, then ${a.markedDone}), and are filled one per task, longest pause ${a.gap} ms, ${a.runs} runs and none at the swept control's own value`);
   const b = await q.evaluate(async () => { const st = () => [...document.querySelectorAll('#views .plot .pane.ref')].map(e => e.classList.contains('stale') ? 'wait' : 'drawn'), move = v => { const j = document.getElementById('f_j'); j.value = v; j.dispatchEvent(new Event('input', { bubbles: true })); };
     const runs0 = window.__slowRuns, t0 = performance.now(); move(0.5);
     while (!st().includes('wait') && performance.now() - t0 < 4000) await new Promise(r => setTimeout(r, 5));
     const waiting = st().filter(x => x === 'wait').length, atMove = window.__slowRuns; move(0.7); await new Promise(r => setTimeout(r, 150)); const idle = window.__slowRuns;
     while ((st().includes('wait') || window.__slowRuns === idle) && performance.now() - t0 < 8000) await new Promise(r => setTimeout(r, 10));
     return { waiting, during: idle - atMove, runs: window.__slowRuns - atMove, done: st() }; });
-  check('sweep-superseded', b.waiting > 0 && b.during === 0 && b.runs === 5 && b.done.every(x => x === 'drawn'),
+  check('sweep-superseded', b.waiting > 0 && b.during === 0 && b.runs === 4 && b.done.every(x => x === 'drawn'),
     `a second slider move while ${b.waiting} sweep panes wait: ${b.during} runs start before the new values are simulated, then ${b.runs} runs fill the panes (${b.done.join(',')})`);
   const HALF_MS = 30; await q.goto(pageUrl(dir, `?model=slow&p.ms=${HALF_MS}`)); await q.waitForTimeout(300);
   const c = await q.evaluate(() => { const runs0 = window.__slowRuns; document.querySelector('#w_k .fbtn.sweep').click(); return window.__slowRuns - runs0; });
-  check('sweep-budget', c === 1, `a model whose simulate() takes ${HALF_MS} ms: the task that turns sweep on makes ${c} run (the live one), because a second would pass 50 ms`);
+  check('sweep-budget', c === 1, `a model whose simulate() takes ${HALF_MS} ms: the task that turns sweep on makes ${c} run (the first pane), because a second would pass 50 ms`);
   const pressed = async query => { await q.goto(pageUrl(dir, query)); await q.waitForTimeout(250); return q.evaluate(() => [...document.querySelectorAll('#f_count button')].findIndex(x => x.getAttribute('aria-pressed') === 'true')); };
   const byIndex = await pressed('?model=slow&p.count=2'), byLabel = await pressed('?model=slow&p.count=8'), second = await pressed('?model=slow&p.count=1');
   await q.locator('#linkBtn').click(); await q.waitForTimeout(120); const back = await pressed((await q.locator('#linkOut').inputValue()).replace(/^[^?]*/, '').replace(/#.*$/, ''));
   check('enum-digit-labels', byIndex === 2 && byLabel === 2 && second === 1 && back === 1, `an enum whose labels are 2, 4, 8: p.count=2 is option index ${byIndex} (what Copy link writes), p.count=8 is the label at index ${byLabel}, and the copied link for index 1 opens index ${back}`);
+  await q.context().close(); }
+
+{ tag = 'counted'; const dir = withFixture('counted.js'), q = await browser.newContext({ viewport: VIEWPORT, acceptDownloads: true }).then(c => c.newPage()), perr = []; q.on('pageerror', e => perr.push(String(e.message)));
+  const wait = ms => q.waitForTimeout(ms), open = async query => { await q.goto('about:blank'); await q.goto(pageUrl(dir, query)); await wait(400); };
+  const typed = async text => { await q.locator('#sweepVals').fill(text); await q.locator('#sweepVals').press('Enter'); await wait(500); };
+  const bar = () => q.evaluate(() => ({ shown: !document.getElementById('sweepBar').hidden, vals: document.getElementById('sweepVals').value, hint: document.getElementById('sweepHint').textContent, said: document.getElementById('live').textContent,
+    panes: document.querySelectorAll('#views .pane.ref').length, drawn: [...document.querySelectorAll('#views .pane.ref canvas')].filter(c => (c.__frames || []).length).length, alert: !!document.querySelector('#views [role="alert"]'), strip: !document.getElementById('metrics').hidden }));
+  const TWELVE = '0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6';
+  await open('?model=counted&still=1'); await q.locator('#w_x .fbtn.sweep').click(); await wait(300); await typed(TWELVE);
+  const one = await q.evaluate(async () => { const from = window.__runX.length, n = document.getElementById('f_n'); n.value = 5; n.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 1200)); return window.__runX.slice(from); });
+  check('sweep-no-live-run', one.length === 12 && new Set(one).size === 12, `one slider move with a sweep of 12 values makes ${one.length} runs, one per value (${[...one].sort((a, b) => a - b).join(' ')})`);
+  await typed('0:0.1:2'); const many = await bar(); await typed('0:0.2:2'); const fits = await bar();
+  check('sweep-too-many-values', many.vals === TWELVE && /0:0\.1:2 is 21 values and a sweep takes at most 12\. A step of 0\.2 fits\./.test(many.hint) && many.hint === many.said + ' The sweep keeps the values it had.' && fits.vals.split(',').length === 11,
+    `a typed range of 21 values is refused in the sweep bar ("${many.hint}") and the 12 values stay; the step it names gives ${fits.vals.split(',').length} values`);
+  const [dl] = await Promise.all([q.waitForEvent('download'), q.locator('#dataBtn').click()]); const saved = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+  check('save-data-in-a-sweep', saved.swept === 'x' && saved.data === null && saved.sweep.length === 11 && saved.sweep.filter(P => P.metrics[0].value != null).length === 8 && saved.panes.length === 4 && saved.panes.filter(P => P.data).length === 3,
+    `Save data during a sweep names the swept control (${saved.swept}), holds no result for its own value, ${saved.sweep.length} sweep points and ${saved.panes.length} panes, the one below the fixture's floor marked as failed`);
+  await open('?model=counted&p.x=0.2&still=1'); const dead = await bar(); await open('?model=counted&p.x=0.2&sweep=x&sv=1,1.5,2&still=1'); const alive = await bar();
+  check('sweep-past-a-failing-value', dead.alert && !alive.alert && alive.panes === 3 && alive.drawn === 3, `the control's own value makes simulate() throw (${dead.alert ? 'the page says so' : 'NO MESSAGE'}); swept over 1, 1.5, 2 the page shows ${alive.drawn} of ${alive.panes} panes${alive.alert ? ' AND THE ERROR' : ''}`);
+  await q.locator('#pinBtn').click(); await wait(300); const pinFail = await bar();
+  await open('?model=counted&sweep=x&sv=1,1.5,2&still=1'); await q.locator('#pinBtn').click(); await wait(300); const pinned = await bar(), pinText = await q.locator('#pinBtn').innerText();
+  check('pin-from-a-sweep', !pinFail.shown && pinFail.alert && !pinned.shown && pinned.panes === 1 && pinned.drawn === 1 && pinText === 'Unpin' && pinned.strip, `Pin during a sweep turns the sweep off and pins the result at the control's own value (${pinned.panes} reference pane, button "${pinText}"); where that value cannot be simulated the page shows the error instead`);
+  await open('?model=counted&p.mode=1&still=1'); await q.locator('#w_extra .fbtn.sweep').click(); await wait(300); await q.locator('#f_mode button').first().click(); await wait(500);
+  const gone = await bar(), fieldHidden = await q.evaluate(() => document.getElementById('w_extra').hidden); await q.locator('#sweepOff').click(); await wait(400); const off = await bar();
+  check('sweep-off-button', fieldHidden && gone.shown && gone.panes === 4 && /hidden at the current settings/.test(gone.hint) && !off.shown && off.panes === 0 && off.strip && /Sweep off/.test(off.said),
+    `a swept control that when hides (${fieldHidden ? 'hidden' : 'STILL SHOWN'}) leaves the sweep bar with a note ("${gone.hint.slice(0, 48)}…") and a "sweep off" button, which ends the sweep (${off.panes} panes left)`);
+  await open('?model=counted&still=1'); await q.evaluate(() => { window.__theoryN = []; }); await q.locator('#w_n .fbtn.sweep').click(); await wait(500);
+  const at = await q.evaluate(() => [...new Set(window.__theoryN)].sort((a, b) => a - b));
+  check('theory-at-whole-numbers', at.length === 8 && at.every(Number.isInteger), `the theory of a metric swept over a whole-number control is evaluated at ${at.join(', ')}`);
+  check('counted-fixture-errors', perr.length === 0, `${perr.length} page errors on the counted fixture${perr.length ? ': ' + perr[0] : ''}`);
   await q.context().close(); }
 
 if (A.flag('--bundle')) { tag = 'bundle';
@@ -399,7 +429,7 @@ else { tag = 'teach'; const q = await newPage(), wait = ms => q.waitForTimeout(m
   await q.goto('about:blank'); await q.goto(pageUrl(T, '?model=ddm&lens=trial')); await wait(500);
   const Q0 = await q.evaluate(() => { const Qn = SIM.MODELS.ddm.questions[0]; return { n: SIM.MODELS.ddm.questions.length, answer: Qn.answer, options: Qn.options.length, set: Qn.set, lens: Qn.lens || null }; });
   const tryState = () => q.evaluate(() => ({ shown: !document.getElementById('tryBox').hidden, ask: document.getElementById('tryAsk').textContent, why: document.getElementById('tryWhy').hidden ? '' : document.getElementById('tryWhy').textContent, pos: document.getElementById('tryPos').textContent,
-    opts: [...document.querySelectorAll('#tryOpts button')].map(b => ({ text: b.textContent, off: b.disabled })), refs: document.querySelectorAll('#views .pane.ref').length, lens: (document.querySelector('#lensSwitch [aria-pressed="true"]') || {}).dataset?.id || null }));
+    opts: [...document.querySelectorAll('#tryOpts button')].map(b => ({ text: b.textContent, off: b.disabled })), refs: document.querySelectorAll('#views .pane.ref').length, hash: location.hash, lens: (document.querySelector('#lensSwitch [aria-pressed="true"]') || {}).dataset?.id || null }));
   const t0 = await tryState(), wrong = (Q0.answer + 1) % Q0.options;
   await q.locator('#tryOpts button').nth(wrong).click(); await wait(700);
   const t1 = await tryState(), m3 = await chips(q), [name, want] = Object.entries(Q0.set)[0], got = await q.locator('#f_' + name).inputValue();
@@ -408,9 +438,9 @@ else { tag = 'teach'; const q = await newPage(), wait = ms => q.waitForTimeout(m
   await q.locator('#linkBtn').click(); const qLink = await q.locator('#linkOut').inputValue();
   await r.goto('about:blank'); await r.goto(qLink); await r.waitForTimeout(600); const posLink = await r.locator('#tryPos').innerText();
   check('predict-then-check', t0.shown && t0.ask.length > 10 && t0.why === '' && t0.opts.length === Q0.options && t0.opts.every(o => !o.off && !o.text.startsWith('✓')) && t0.refs === 0
-    && /^Not this time\. /.test(t1.why) && t1.opts.every(o => o.off) && t1.opts[Q0.answer].text.startsWith('✓ ') && t1.opts.filter(o => o.text.startsWith('✓')).length === 1 && t1.refs > 0 && (!Q0.lens || t1.lens === Q0.lens) && +got === want && m3.some(t => t.includes(' → '))
+    && /^Not this time\. /.test(t1.why) && t1.opts.every(o => o.off) && t1.opts[Q0.answer].text.startsWith('✓ ') && t1.opts.filter(o => o.text.startsWith('✓')).length === 1 && t1.refs > 0 && (!Q0.lens || (t1.lens === Q0.lens && t0.hash !== t1.hash && t1.hash === '#ddm-' + Q0.lens)) && t0.opts.every(o => !/object/.test(o.text)) && +got === want && m3.some(t => t.includes(' → '))
     && t2.pos === `Question 2 of ${Q0.n}` && t2.why === '' && t2.opts.every(o => !o.off) && /^Right\. /.test(t3.why) && /[?&]q=2\b/.test(qLink) && posLink === t2.pos,
-    `a question shows no answer before a choice; a wrong choice says so ("${t1.why.slice(0, 40)}…"), marks the right option, pins the start and sets ${name} = ${got} (${m3[0]}); the next question, answered right, says "${t3.why.slice(0, 6)}"; the link reopens at "${posLink}"`);
+    `a question shows no answer before a choice; a wrong choice says so ("${t1.why.slice(0, 40)}…"), marks the right option, pins the start, opens ${t1.hash} and sets ${name} = ${got} (${m3[0]}); the next question, answered right, says "${t3.why.slice(0, 6)}"; the link reopens at "${posLink}"`);
 
   await q.goto('about:blank'); await q.goto(pageUrl(T, '?model=attractor&seed=seed-k4fo')); await wait(800);
   const a1 = await q.evaluate(() => SIM.MODELS.attractor.questions[0].answer); await q.locator('#tryOpts button').nth(a1).click(); await wait(1500); const tm = await tryState();

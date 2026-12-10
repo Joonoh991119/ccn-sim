@@ -131,7 +131,9 @@ page is open. The **Text size** control on the rail scales every label, tag and 
 one **on the same axes** (stacked on a phone), and one line names what changed since (a parameter,
 the seed). **sweep** on any control (a slider, a choice, a switch) runs the model at several values
 of it and shows the views side by side on the same axes, at most four panes. The values are yours to
-edit: type a list (`0.6, 1, 1.6`) or a range (`0:0.25:2`), from two to twelve values. When one run
+edit: type a list (`0.6, 1, 1.6`) or a range (`0:0.25:2`), from two to twelve values; more than twelve
+is refused in the bar, with a step that fits. While a sweep is on the model is not run at the swept
+control's own value, and **sweep off** in the bar ends it. When one run
 takes long the panes fill one at a time, and a pane that waits is dimmed and tagged "not updated yet".
 Both work for every model with no extra code. Curves and histograms share axes and
 bar scale; rasters, heatmaps, images and category bars keep each pane's own axes.
@@ -278,8 +280,9 @@ mymodel: {
   // OPTIONAL — numbers to read, questions to answer, named states, where the model comes from:
   metrics:   [ {key:'err', label:'error rate', unit:'%', digits:1,
                 value:(data,p)=> number|null, theory:(p)=> number|null} ],
-  questions: [ {ask:'The bound z doubles. What happens to the error rate?', options:['falls','same','rises'],
-                answer:0, set:{z:2}, why:'…', expect:{metric:'err', change:'down'}} ],
+  questions: [ {ask:'The bound z doubles. What happens to the error rate?',
+                options:[ {text:'falls', expect:{metric:'err', change:'down'}}, 'same', {text:'rises', expect:{metric:'err', change:'up'}} ],
+                answer:0, set:{z:2}, why:'…'} ],   // each option can carry the change it claims; the gate checks them
   presets:   [ {name:'Fig. 2, hard', params:{coh:3.2}, note:'…'} ],   // a preset is a whole state: defaults + params
   source:    { cite, doi, equations:[{text, ref}], deviations:['…'] },
 }

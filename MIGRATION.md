@@ -22,6 +22,16 @@ app. A preset is a whole state: it sets every parameter it does not name back to
 preset that relied on the values already on screen must now name them. And the gate fails two
 presets that give the same state, and reads whole arrays for non-finite values.
 
+From 2.2 to 2.3: `/plugin marketplace update joonoh-modeling`, then `/plugin update ccn-sim@joonoh-modeling`
+and restart. Existing apps keep working. To get the new page and gate in an app made earlier, copy
+`index.html`, `validate.mjs` and `modules/ccnlib.js` from the new template over the app's own. Three
+things then need an edit in that app. A question's `expect` moves from the question into the option
+it supports, `options:[{text:'…', expect:{…}}, '…']`, and the gate says so until it has moved; give
+the wrong options an `expect` too where a metric can express what they claim. A parameter named
+`seed` needs another name. And `CCNLIB.plane.fixedPoints` can now return the kinds `centre` and
+`degenerate`, so a view that treats every kind other than `stable` and `saddle` as unstable should
+say what it draws for those two.
+
 A self-contained handoff so a new session (any agent or person) can pick up work on the plugin
 without re-deriving its state. Paste the **Resume prompt** into a fresh session, or just read this
 file. What changed in each release is in [CHANGELOG.md](CHANGELOG.md).
@@ -133,6 +143,6 @@ claude plugin validate .
 
 ## Open directions
 
-[docs/BACKLOG.md](docs/BACKLOG.md) holds the interface work left open by 2.2.0 and the models not
+[docs/BACKLOG.md](docs/BACKLOG.md) holds the interface work left open by 2.2.0 and 2.3.0 and the models not
 built yet. "Known and not done" under each release in [CHANGELOG.md](CHANGELOG.md) holds the rest,
 and "Deferred" there the list carried over from 1.22.0.

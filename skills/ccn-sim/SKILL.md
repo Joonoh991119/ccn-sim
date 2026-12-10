@@ -145,9 +145,10 @@ mymodel: {
   // OPTIONAL, all of them:
   metrics:   [ {key:'err', label:'error rate', unit:'%', digits:1, about:'how it is computed',
                 value:(data, p)=> number | null, theory:(p)=> number | null} ],
-  questions: [ {ask:'z doubles. What happens to the error rate?', options:['falls','rises','same'],
-                answer:0, set:{z:2}, from:{}, lens:'sim', why:'because …',
-                expect:{metric:'err', change:'down'}} ],
+  questions: [ {ask:'z doubles. What happens to the error rate?',
+                options:[ {text:'falls', expect:{metric:'err', change:'down'}},
+                          {text:'rises', expect:{metric:'err', change:'up'}}, 'the walk never ends' ],
+                answer:0, set:{z:2}, from:{}, lens:'sim', why:'because …'} ],
   presets:   [ {name:'Fig. 2', params:{sigma:0.5}, note:'where the values come from'} ],
   source:    { cite, doi, equations:[{text, ref}], deviations:['…'] },   // with from: on every param
 }
@@ -176,14 +177,22 @@ iteration). Read `references/architecture.md` for the full contract and runtime.
   simulated value and drawn as a dashed curve in the sweep chart. A check reads the same definition
   with `t.metric(id, key, overrides, seed)`. Put a number in a metric, not only in a plot title.
 - **`questions` are predict-then-check.** The reader picks an option; the page pins the starting
-  state (`from` over the defaults), applies `set`, opens `lens`, and shows `why`. `expect` is what
-  makes the answer checked rather than asserted: the gate runs both states on eight seeds (the
-  page's default seed first) and requires each named metric to go `up`, `down`, stay the `same`
-  (`within`), or end `near` a value (`within`). A question without `expect` is a warning. The
+  state (`from` over the defaults), applies `set`, opens `lens`, and shows `why`. An option is a
+  text, or `{text, expect}` where `expect` is the change that option claims: a metric goes `up`,
+  `down`, stays the `same` (`within`), or ends `near` a value (`within`); a list means all of them.
+  `expect` is what makes the answer checked rather than asserted. The gate runs both states on
+  eight seeds (the page's default seed first) and requires that the simulation does what the
+  answer's option claims and does not do what any other option claims, so an `answer` that points
+  at the wrong option fails. It also fails an `expect` on the question itself (no option is tied to
+  it), a `set` that leaves a control at the value the question starts from, and a `near` or `same`
+  band so wide that no state the gate runs falls outside it. An answer without `expect` is a
+  warning. Give `expect` to every wrong option whose claim a metric can express. The
   reader answers on their own seed, so base `expect` on a metric that does not hang on one sample:
   a share over many trials or cues, or an average over the late part of a run, not one final value.
-  Eight seeds do not catch an `expect` that fails one time in twenty; try a few hundred seeds before
-  shipping a question. When the reader's sample misses the `expect`, the page says so beside the
+  Eight seeds do not catch an `expect` that fails one time in twenty: before shipping a question run
+  `node validate.mjs --seeds 300`, which tries every question on that many seeds and names the
+  seeds on which a claim goes the wrong way. When the reader's sample
+  misses the answer's `expect`, the page says so beside the
   answer. Write the wrong options as the misconceptions a reader really has.
 - **`presets` are whole states.** A preset is the defaults with its `params` on top, so the same
   preset always gives the same screen; two presets that give the same state fail the gate.
@@ -253,7 +262,7 @@ entry; none needs a new page.
   draw it with `g.heat`, `g.contour` and `g.field`. For a two-variable system,
   `CCNLIB.plane.scan` and `CCNLIB.plane.fixedPoints` give the flow, the nullcline data and the
   fixed points with their stability (`references/plotting.md`, "Phase plane").
-- **A thing to teach**: add a `question` with `expect`.
+- **A thing to teach**: add a `question` whose options carry `expect`.
 - **The user's current screen.** You cannot see the page. Ask for **Copy link**: the link carries the
   model, lens, parameters, seed, playhead, a pinned result and a sweep with its values.
 
@@ -340,8 +349,11 @@ must be able to fail: "the output is finite" and `t.ok(true)` are not checks.
   warns that no number from the source is checked.
 - A model without a `source` and without a check is a counted warning.
 - Every `metric` must give a number at the defaults and a number or `null` at each extreme and
-  preset; every `question` with `expect` must hold on eight seeds, the page's default seed first. A control with `when` is run at
-  its extremes with its condition met.
+  preset, and at three inner values of each control; on eight seeds, the page's default seed first, the simulation must do
+  what the answer of every `question` claims and not what another option claims. A control with `when` is run at
+  its extremes with its condition met, and fails the gate if no state a reader can reach shows it: an empty list, a value
+  the other control's slider does not stop at, or a cycle. Two presets that differ only in hidden controls fail, and so
+  does a parameter named `seed`.
 - `--report` writes `FIDELITY.md`: per sourced model its equations and references, the parameter
   table with provenance, paper value against simulator value, deviations, and a status
   (`VERIFIED`, `NOT VERIFIED`, `INCONCLUSIVE`), with assumed values and deviations listed as open

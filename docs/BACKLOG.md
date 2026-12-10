@@ -56,8 +56,8 @@ intuitive. To build one, run `/ccn-sim:from-paper` on the paper, then add the fi
 ## Interface work not done yet
 
 Left open by 2.2.0. Each item says what a reader or a session cannot do today. Older open items are
-under "Known and not done" in [CHANGELOG.md](../CHANGELOG.md) (2.1.2 and 2.1.0); they are not
-repeated here.
+under "Known and not done" in [CHANGELOG.md](../CHANGELOG.md) (2.3.0, 2.1.2 and 2.1.0); they are not
+repeated here. The gate holes the review of 2.2.0 found were closed in 2.3.0.
 
 ### Teaching
 
@@ -81,25 +81,6 @@ repeated here.
 | **Click a point of a sweep chart** | hovering reads it | a click sets the swept control to that value and turns the sweep off |
 | **The agent cannot see the page** | it works from **Copy link** and a screenshot | nothing in the template; a note in the skill is there |
 | **The attractor phase plane has S1 on the horizontal axis** | Wong & Wang (2006) Fig. 4B has S2 there | swap the axes of the Landscape view and of `docs/pair-attractor.gif`, after checking the figure against the page image |
-
-### Found by the review of 2.2.0 and not fixed
-
-One independent reviewer read commit `86c4ff5` and reproduced each of these on a copy. Three of its
-findings were fixed in 2.2.0 (see the changelog). The rest are below as the reviewer reported them;
-they were not run again by the maintainer session.
-
-| Item | Reported | What it would take |
-|---|---|---|
-| **An `expect` that cannot fail** | `{near:0, within:1e12}`, a `set` equal to the start state, and an `answer` that contradicts the `expect` all pass | require `set` to change the start, bound `within`, and tie each option to the change it claims |
-| **`when` that can never show** | a cycle of two `when`s, `when:{mode:[]}`, a value the slider's step cannot reach, and two presets that differ only in a hidden control all pass | reject an empty list and an unreachable value; compare preset twins over the visible parameters |
-| **`plane.fixedPoints` and degenerate points** | a centre is labelled `unstable`; a line of fixed points comes back as several `stable` points; a double root as three; tolerances are absolute, so a flow scaled by 1e-8 loses its fixed points | a `centre` / `degenerate` kind when the trace or determinant is within tolerance, and tolerances scaled to the flow |
-| **More than 12 sweep values** | `0:0.1:2` keeps the 12 lowest values and says only "Sweep ready." | thin evenly over the range, or refuse with a message |
-| **A sweep with a hidden control** | a swept control that `when` then hides takes its sweep button with it; the only way out is Pin | an off button in the sweep bar |
-| **The live run during a sweep** | one slider move with a 12-value sweep costs 13 runs: the live one is made at the swept control's own value and is not shown; if it throws, the whole sweep is replaced by the error | skip the live run while a sweep is on |
-| **A parameter named `seed`** | `pin.seed` in a link then carries the parameter, not the pinned seed | reserve the name in the gate's lint |
-| **The hash after a question changes lens** | the address bar keeps the old lens | write the hash in `answerTry` |
-| **`theory` on a whole-number control** | the dashed curve is evaluated between the integers; a theory that throws there logs an error per point | evaluate at the control's steps |
-| **Metrics away from the tested points** | a metric is checked at the defaults, both ends of each control and the presets; a NaN or a throw in between passes and the page shows a missing point | sample a few interior values per control |
 
 ### Hosting and scale
 

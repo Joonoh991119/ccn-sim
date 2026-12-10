@@ -41,8 +41,9 @@ file is *who you are*, the skill is *how you build*.
   model is read by (the paper's own measures first: an error rate, a mean RT, a firing rate), with
   `theory` where a closed form exists. They fill the strip above the views and become a curve
   against any swept parameter, so do not hand-build a lens for a psychometric or tuning curve the
-  sweep already gives. Add two or three `questions` with `expect` for the model's key effects; the
-  gate fails a question whose answer the simulation does not give.
+  sweep already gives. Add two or three `questions` for the model's key effects, each option written
+  as `{text, expect}` wherever a metric can express what it claims; the gate fails a question whose
+  answer the simulation does not give, or whose wrong option it does give.
 - **A variation is an edit to the entry, not a new page.** A model option is an `enum` or `bool`
   parameter whose default is the original model, with `when` on the controls only that option
   uses and one check and one `deviations` line per option. See the skill's "Variations" section.

@@ -3,6 +3,102 @@
 The plugin version lives in `.claude-plugin/plugin.json` only. Releases before 1.22.0 are described
 in the git history.
 
+## 2.3.0
+
+The gate holes that the review of 2.2.0 found and 2.2.0 left open (`docs/BACKLOG.md`, "Found by the
+review of 2.2.0 and not fixed"). Each was first reproduced on 2.2.1, then fixed, then given a test
+that fails without the fix. A question is written differently from 2.2: see "Upgrading" in
+`MIGRATION.md`.
+
+### A question's options carry what they claim (a change to how a question is written)
+
+In 2.2 a question had one `expect`, and nothing tied it to an option: `answer` could point at an
+option that says the opposite and the gate passed. Now an option is a text or `{text, expect}`:
+
+```js
+options:[ {text:'Fewer errors, slower decisions', expect:[{metric:'err', change:'down'}, {metric:'rt', change:'up'}]},
+          {text:'Fewer errors, faster decisions', expect:[{metric:'err', change:'down'}, {metric:'rt', change:'down'}]},
+          'The walk never ends' ], answer:0, set:{z:2},
+```
+
+On every seed it tries, the gate requires that the simulation does what the answer's `expect`
+claims and does not do what the `expect` of any other option claims. It fails:
+
+| Was accepted in 2.2.1 | Now |
+|---|---|
+| `answer` moved to an option the simulation contradicts | the old answer's claim still holds on a wrong option, and the new answer's does not |
+| `expect:{near:0, within:1e12}` | "cannot fail": no state the gate ran (the start of the question, each control's ends and three inner values, the presets) is outside the band. The same for `change:'same'` |
+| `set` equal to the state the question starts from | each control named in `set` must change |
+| `expect` on the question | "expect belongs to an option" |
+
+The 18 shipped questions are rewritten this way: the 18 answers and 47 of the 54 wrong options
+carry an `expect`; the other seven claim something no metric of their model measures.
+`node validate.mjs --seeds N` tries the questions on N seeds instead of eight, and
+`node tests/questions.mjs --seeds N` reports how often each claim goes the wrong way.
+
+### `when` that no reader can meet
+
+The gate fails a control whose `when` lists no value, names a value the other control's slider does
+not stop at, or waits on a control that itself can never show (two controls waiting for each other,
+or a longer cycle). Values that a preset or a question sets count as reachable. Two presets that
+differ only in controls hidden in both fail as twins: a reader would see the same controls under
+two names.
+
+### Sweeps
+
+- **No run at the swept control's own value.** With a sweep on, one slider move made one run more
+  than the sweep has values, at a value the page does not show, and if that run threw, the error
+  replaced the whole sweep. The page no longer makes it. The playhead takes its length from the
+  first pane that has a result. **Pin** during a sweep turns the sweep off, runs the model at the
+  control's own value and pins that.
+- **More than twelve values are refused**, in the sweep bar, with a step that fits ("0:0.1:2 is 21
+  values and a sweep takes at most 12. A step of 0.2 fits."). Before, the twelve lowest were kept.
+- **sweep off** in the sweep bar. A swept control that `when` hides took its sweep button with it;
+  the bar now says the control is hidden and can end the sweep.
+- **Save data during a sweep** names the swept control (`swept`) and holds the panes and the sweep
+  points; `data` is `null` and `metrics` is empty, because there is no result at the control's own
+  value.
+- **`theory` on a whole-number control** is evaluated at the whole numbers, not between them.
+
+### Phase plane
+
+`CCNLIB.plane.fixedPoints` has two more kinds. A point whose linearisation neither grows nor decays
+is a `centre` (it was `unstable`), and one with a zero eigenvalue is `degenerate` (a double root, or
+each point found on a line of fixed points; they were `stable` or `unstable`). The search now
+scales its tolerances to the flow and to the box, so a flow multiplied by 1e-8 keeps its fixed
+points and a box with unequal axes is searched evenly, and it refines each root past the first
+iterate that meets the tolerance.
+
+### The attractor example gives different digits (a correction)
+
+The refinement moves the fixed points of the attractor example in the eleventh significant digit
+(at `coh = 40`: S₂ of the upper stable point 0.037117388244 → 0.037117388245, which is also the value
+the mirrored case `coh = −40` already gave). Two of its 183 baseline digests change, so the baseline
+is captured again as `tests/baseline/v2.3.0.json` with the attractor listed as corrected against
+`v2.2.1.json`. No metric and no view of the example changes.
+
+### Also
+
+- A parameter cannot be named `seed`: a link wrote the seed of a pinned result and that parameter
+  under the same key, `pin.seed`.
+- Answering a question that opens another lens writes that lens to the address bar.
+- The gate evaluates every metric and its `theory` at three inner values of each control, not only
+  at the ends, so a metric that is not a number in between fails.
+
+### Evidence
+
+EVIDENCE_PLACEHOLDER
+
+### Known and not done
+
+- The reachability check of `when` treats each condition on its own. Two controls that each hide
+  the other can make a third unreachable without the gate noticing.
+- A link with `sv=` holding more than twelve values falls back to the default values without a
+  message. **Copy link** never writes such a link.
+- For a model whose runs take longer than one task, a sweep opened from a link starts with the
+  playhead at the end until the first pane has a result.
+- Everything else under "Known and not done" in 2.2.0 and 2.1.x.
+
 ## 2.2.1
 
 Patch release: a question's answer no longer depends on the reader's luck with the seed.
