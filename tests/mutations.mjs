@@ -4,10 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { args, DEFAULT_TEMPLATE } from './lib/harness.mjs';
 
 export const THRESHOLDS = {
-  total: 79,
-  gateMin: 76,
-  gateBaselineMin: 78,
-  allWithSmoke: 79,
+  total: 80,
+  gateMin: 77,
+  gateBaselineMin: 79,
+  allWithSmoke: 80,
 };
 
 export const MUTATIONS = [
@@ -86,8 +86,9 @@ export const MUTATIONS = [
   ['metric-nan-inside', 'examples.js', "about:'Spikes per second, averaged over the repeats.', value:d=>d.rate}", "about:'Spikes per second, averaged over the repeats.', value:(d,p)=>(p.tau>10 && p.tau<16) ? NaN : d.rate}", 'a metric that is not a number between the ends of a control'],
   ['plane-centre-unstable', 'modules/ccnlib.js', "abs(tr)<=PLANE.zero*rate ? 'centre' : ", "", 'a centre of the phase plane is called unstable'],
   ['plane-degenerate-missed', 'modules/ccnlib.js', "!(abs(det)>PLANE.zero*rate*rate) ? 'degenerate' : ", "", 'a line of fixed points is reported as stable points'],
-  ['plane-absolute-tolerance', 'modules/ccnlib.js', "if(r<=PLANE.tol*rate){", "if(r<=PLANE.tol){", 'the fixed-point search uses an absolute tolerance, so a slow flow loses its fixed points'],
+  ['plane-absolute-tolerance', 'modules/ccnlib.js', "if(Math.hypot(da/wx, db/wy)<=PLANE.tol){", "if(r<=PLANE.tol){", 'the fixed-point search uses an absolute tolerance, so a slow flow loses its fixed points'],
   ['plane-degenerate-too-eager', 'modules/ccnlib.js', "edge:1e-6, zero:1e-8 };", "edge:1e-6, zero:1e-5 };", 'a node whose two rates differ two-million-fold is called degenerate'],
+  ['plane-residual-against-fastest-rate', 'modules/ccnlib.js', "if(Math.hypot(da/wx, db/wy)<=PLANE.tol){", "if(r<=PLANE.tol*rate){", 'a point where a slow drift is small beside a fast rate is taken for a fixed point'],
   ['plane-global-tolerance', 'modules/ccnlib.js', "if(!(abs(det)>PLANE.flat*rate*rate)) break;", "if(!(abs(det)>PLANE.flat*1e12)) break;", 'the fixed-point search gives up wherever the flow is slow, so a slow flow loses fixed points'],
   ['question-sets-hidden-control', 'examples.js', "{name:'I', label:'Input current I (condition)', min:0, max:0.8, step:0.005, default:0.35, unit:'nA'},", "{name:'I', label:'Input current I (condition)', min:0, max:0.8, step:0.005, default:0.35, unit:'nA', when:{refrac:false}},", 'a question changes a control that is hidden when its answer is shown'],
 ];

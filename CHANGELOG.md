@@ -69,10 +69,10 @@ two names.
 `CCNLIB.plane.fixedPoints` has two more kinds. A point whose linearisation neither grows nor decays
 is a `centre` (it was `unstable`), and one with a zero eigenvalue is `degenerate` (a double root, or
 each point found on a line of fixed points; they were `stable` or `unstable`). A point is called
-degenerate when its slower rate is under 1e-8 of its faster one. The search now measures its
-tolerances against the Jacobian at the point it is at and against the box, so a flow multiplied by
-1e-8 keeps its fixed points and a box with unequal axes is searched evenly, and it refines each root
-past the first iterate that meets the tolerance.
+degenerate when its slower rate is under 1e-8 of its faster one. The search now accepts a point
+when the next Newton step is under 1e-9 of the box, whatever the size of the flow, so a flow
+multiplied by 1e-8 keeps its fixed points and a box with unequal axes is searched evenly; it refines
+each root past the first iterate that meets the tolerance, and takes up to 100 steps (40 before).
 
 ### The attractor example gives different digits (a correction)
 
@@ -117,6 +117,22 @@ checked in the code before it was fixed.
   band. The rule now applies only to a metric that moves.
 - **`theory` on a whole-number control with a step of 10** was evaluated at 13, 16, 23.
 
+The same reviewer then checked those fixes (`41b19eb..19e1a90`): seven of its nine findings were
+fixed outright, and it found four defects in the fixes, which are fixed too:
+
+- **`plane.fixedPoints` took a slow drift for a fixed point.** The second version compared the
+  residual with the fastest local rate, so `dx = -1000(x - 1), dy = 0.00001(y² + 0.1)`, which has no
+  fixed point, returned six. It also lost a root where the whole Jacobian vanishes
+  (`dx = -(x - 0.3)³, dy = -(y - 0.3)³`). Acceptance is now by the size of the Newton step.
+- **A link's `head=` kept overriding the reader** while the panes of a slow sweep were still
+  arriving. The link's playhead now applies only until the reader touches the page.
+- **A metric that never moves passed any band**, `near: 5, within: 1e12` included. A band around
+  such a metric must be within a thousandth of its value.
+- **A range on a whole-number control was counted before rounding**: `10:0.25:14` was refused as 17
+  values. It is five.
+
+These last four fixes were not reviewed again; the tests named under Evidence cover them.
+
 ### Evidence
 
 - Each item was reproduced on 2.2.1 first. The gate passed `{near:0, within:1e12}`, a `set` equal to
@@ -129,27 +145,30 @@ checked in the code before it was fixed.
   seven `stable` points for dx = 0, dy = −y, and found one of three fixed points of a flow scaled by
   1e-8. The report of a double root coming back as three points was not reproduced: dx = x², dy = −y
   gave one point, labelled `stable`.
-- `node tests/run.mjs --browser`, after the review fixes: 7 steps passed in 465 s. The gate takes
-  12.6 s (11.6 s before).
-- Mutations: 79 (62 before), 76 killed by the gate, 2 more by the baseline, 1 more by the browser
-  smoke, none survived. The 17 new ones are all killed by the gate: a band that cannot fail, a `set`
+- `node tests/run.mjs --browser`, on the final state: 7 steps passed in 483 s. The gate takes
+  12.7 s (11.6 s before).
+- Mutations: 80 (62 before), 77 killed by the gate, 2 more by the baseline, 1 more by the browser
+  smoke, none survived. The 18 new ones are all killed by the gate: a band that cannot fail, a `set`
   that changes nothing, an answer moved, a wrong option that holds, an `expect` on the question, a
   `when` cycle, an empty `when` list, a `when` value off the steps, presets that differ in a hidden
   control, a parameter named `seed`, a metric that is NaN between the ends, a question that sets a hidden
-  control, and five in `plane.fixedPoints` (centre called unstable, degenerate missed, degenerate
-  too eagerly, an absolute tolerance on the residual and on the Jacobian).
-- Browser smoke: 69 checks passed, eleven of them new: `sweep-no-live-run`, `sweep-too-many-values`,
-  `save-data-in-a-sweep`, `sweep-past-a-failing-value`, `pin-from-a-sweep`,
-  `pin-from-a-sweep-chunked`, `sweep-off-button`, `sweep-playhead-longest`,
-  `question-during-a-sweep`, `theory-at-whole-numbers` and `counted-fixture-errors`; `predict-then-check` also requires the address to follow the lens.
+  control, and six in `plane.fixedPoints` (centre called unstable, degenerate missed, degenerate
+  too eagerly, a residual compared with the fastest rate, an absolute tolerance on the residual and
+  on the Jacobian).
+- Browser smoke: 71 checks passed, thirteen of them new: `sweep-no-live-run`,
+  `sweep-too-many-values`, `sweep-range-whole-numbers`, `save-data-in-a-sweep`,
+  `sweep-past-a-failing-value`, `pin-from-a-sweep`, `pin-from-a-sweep-chunked`, `sweep-off-button`,
+  `sweep-playhead-longest`, `link-head-yields-to-the-reader` (it fails on the page before that fix:
+  `40/200`), `question-during-a-sweep`, `theory-at-whole-numbers` and `counted-fixture-errors`; `predict-then-check` also requires the address to follow the lens.
 - `node tests/questions.mjs --seeds 300`: on 300 seeds, for all 18 questions, the answer's claim
   failed on none and no wrong option's claim held on any. The three attractor questions were run
-  again after the fixed-point search changed, with the same result.
+  again after each change of the fixed-point search, with the same result.
 - `tests/bare-app.mjs` has a case for an answer with `expect:null` and for `questions` and `presets`
-  that are not lists: a FAIL line each and the summary, no stack trace.
+  that are not lists (a FAIL line each and the summary, no stack trace), and one for a metric that
+  never moves (a band of 1e-6 passes, a band of 1e12 fails).
 - Baseline: `tests/baseline/v2.3.0.json` was captured from `git archive 3216d10`. Against
   `v2.2.1.json` the schema and draw sections are identical and two `simulate` digests of the
-  attractor differ (`coh=40`, `Jc=0`). The fixed-point search was changed once more after that
+  attractor differ (`coh=40`, `Jc=0`). The fixed-point search was changed twice after that
   capture (see above); all 183 digests of the examples are the same with it.
 - `docs/shots/bayes-sweep.png` and `docs/shots/ddm-metrics.png` were regenerated (the sweep bar has a
   new button). The other shots and the three pair GIFs were regenerated and differ by no pixel, or by
@@ -170,6 +189,9 @@ checked in the code before it was fixed.
   message. **Copy link** never writes such a link.
 - For a model whose runs take longer than one task, a sweep opened from a link starts with the
   playhead at the end until the first pane has a result.
+- `plane.fixedPoints` finds a line of fixed points only where one of its 49 start points lies on it
+  (as before), and labels a root whose whole Jacobian vanishes by the rates just beside it (`stable`
+  for `dx = -x³, dy = -y³`), not `degenerate`.
 - Everything else under "Known and not done" in 2.2.0 and 2.1.x.
 
 ## 2.2.1

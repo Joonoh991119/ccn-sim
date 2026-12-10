@@ -12,9 +12,9 @@ node tests/run.mjs --browser    # ... plus the headless-Chrome smoke test
 | File | What it proves | Needs |
 |---|---|---|
 | `baseline.mjs` | The 21 shipped examples behave as they did at v2.3.0, 20 of them as at v2.2.1, and 19 as at v2.2.0 and at v1.21.1: same parameter ids, ranges and defaults; the same numbers out of `simulate()` at defaults and at every control's min and max; the same drawing through the real `plot.js` (draws are recorded at default parameters only, at the start and end of the playhead; a drawing error that only shows away from the defaults is not caught here). | Node |
-| `mutations.mjs` | The gate bites: 79 deliberate wrong-math or broken-app edits, each of which some layer must catch. | Node |
+| `mutations.mjs` | The gate bites: 80 deliberate wrong-math or broken-app edits, each of which some layer must catch. | Node |
 | `questions.mjs` | How often each question's claims go the wrong way: every option's `expect` on `--seeds N` seeds (200 by default), with the share of seeds on which the answer's claim fails and on which a wrong option's claim holds. Slow (about 3 minutes for 300 seeds), so it is not part of `run.mjs`; run it before a release that touches a question. | Node |
-| `bare-app.mjs` | The template works without its examples: with none it fails clearly (gate) and shows an empty state (page); the minimal model and check in the template README are real code; deleting one example leaves the gate green; a model of yours with an example's id hides that example and its check with a warning; `env.params` reaches `simulate()` in the gate as on the page; a throw for one seed only, and two `#model-lens` links that collide, fail the gate; an answer with `expect:null` and `questions` or `presets` that are not lists fail it with a line each, not a stack trace; `bundle()` inlines an unquoted `<script src=…>` and `bundleProblems()` reports a relative CSS `url()`. | Node (+ Playwright with `--pw`) |
+| `bare-app.mjs` | The template works without its examples: with none it fails clearly (gate) and shows an empty state (page); the minimal model and check in the template README are real code; deleting one example leaves the gate green; a model of yours with an example's id hides that example and its check with a warning; `env.params` reaches `simulate()` in the gate as on the page; a throw for one seed only, and two `#model-lens` links that collide, fail the gate; an answer with `expect:null` and `questions` or `presets` that are not lists fail it with a line each, not a stack trace; around a metric that never moves a band of 1e-6 passes and a band of 1e12 fails; `bundle()` inlines an unquoted `<script src=…>` and `bundleProblems()` reports a relative CSS `url()`. | Node (+ Playwright with `--pw`) |
 | `docs-check.mjs` | The docs say what the code is: model and family counts equal the registry and the modelbook INDEX; every CCNLIB block and function named exists; every path named in the skill, command and agent files exists; vendored files use `${CLAUDE_PLUGIN_ROOT}` and the literal `ccn-sim:` only in the two command names; description lengths; one plugin version field. | Node |
 | `smoke.mjs` | The page works in a real browser from `file://`: every model and lens paints, no console or page error, no network request, plus accessibility (axe), phone width, and toolbox behaviour. | Playwright |
 | `shots.mjs` | Regenerates the gallery (`docs/shots/*.png`, `docs/ddm-trial.gif`) and the README's paper-vs-GUI GIFs `docs/pair-*.gif` (via `pairs.py`; `--only pairs`) from the current template, and with `--all <dir>` a contact sheet of every screen. Three shots use the page before the capture (sweep, Pin, the source box). Run it in the same commit as a change that alters how a screen looks; a rerun can differ from a committed PNG by a few anti-aliased pixels, so commit only the files whose screen changed. | Playwright, ffmpeg for the GIF, python3 + Pillow for the paper-vs-GUI GIFs |
@@ -24,7 +24,7 @@ node tests/run.mjs --browser    # ... plus the headless-Chrome smoke test
 | `fixtures/heavy.js` | A model that fills in through `SIM.runChunks`, so the async path has a test; `?p.fail=1` makes a later chunk throw. | |
 | `fixtures/slow.js` | A model whose `simulate()` takes a set number of milliseconds and counts its runs, so a sweep of a heavy model has a test; its `enum` has labels made of digits. | |
 | `fixtures/broken.js` | A model whose `simulate()` throws or returns nothing on demand, so the error display has a test. | |
-| `fixtures/counted.js` | A model with a metric that records the value of every run and every call of its `theory`, throws below a floor, and has a control behind `when`, so the sweep has tests for what it runs. | |
+| `fixtures/counted.js` | A model with a metric that records the value of every run and every call of its `theory`, throws below a floor, has a control behind `when`, a playhead whose length follows a parameter and a set time per run, so the sweep has tests for what it runs. | |
 | `baseline/v2.3.0.json` | The reference digests. | |
 | `baseline/v2.2.1.json`, `baseline/v2.2.0.json`, `baseline/v1.21.1.json` | Earlier references. Every example not corrected since must still match them. | |
 
@@ -65,7 +65,7 @@ Rules:
 
 ## The mutation probe
 
-`node tests/mutations.mjs` copies the template 79 times, applies one wrong edit to each copy
+`node tests/mutations.mjs` copies the template 80 times, applies one wrong edit to each copy
 (a reliability weight inverted, a drift 10% low, a leak term removed, a default changed, a question
 whose answer claims a change that is false, an answer moved to another option, a band no result can
 miss, two controls that wait for each other, a metric that reads a missing field, two presets with one state, a script
@@ -132,7 +132,8 @@ What it checks, on every model and lens (61 screens for the shipped template):
   control keeps the values inside it; a sweep is shown where the
   control's own value makes `simulate()` throw; **Pin** during a sweep ends it and pins the result at
   the control's own value, also for a model that fills in through `runChunks`; the playhead of a sweep
-  has the length of its longest pane; a question answered during a sweep draws without an error; a swept control that `when` hides leaves a bar with **sweep off**; **Save
+  has the length of its longest pane, and a link's `head=` does not override the reader while panes
+  are still arriving; a range with a fractional step on a whole-number control gives whole numbers; a question answered during a sweep draws without an error; a swept control that `when` hides leaves a bar with **sweep off**; **Save
   data** during a sweep names the swept control; `theory` on a whole-number control is evaluated at
   whole numbers;
 - **metrics**: the strip above the views, `pinned → now` beside a pinned result, the metrics in the

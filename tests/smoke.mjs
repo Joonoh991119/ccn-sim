@@ -306,6 +306,15 @@ if (byId.ddm) { tag = 'query-params'; await p.goto(pageUrl(T, '?model=ddm&p.z=2&
   await open('?model=counted&still=1'); await q.evaluate(() => { window.__theoryN = []; }); await q.locator('#w_n .fbtn.sweep').click(); await wait(500);
   const at = await q.evaluate(() => [...new Set(window.__theoryN)].sort((a, b) => a - b));
   check('theory-at-whole-numbers', at.length === 8 && at.every(Number.isInteger), `the theory of a metric swept over a whole-number control is evaluated at ${at.join(', ')}`);
+  await typed('2:0.25:6'); const whole = await bar();
+  check('sweep-range-whole-numbers', whole.vals === '2, 3, 4, 5, 6', `a range with a step of 0.25 on a whole-number control gives its whole numbers (${whole.vals}), not a refusal ("${whole.hint.slice(0, 40)}")`);
+  { await q.goto('about:blank'); await q.goto(pageUrl(dir, '?model=counted&p.ms=300&sweep=x&sv=1,1.5,2&head=40'), { waitUntil: 'commit' });
+    const h = await q.evaluate(async () => { const panes = () => [...document.querySelectorAll('#views .pane.ref')], stale = () => panes().filter(e => e.classList.contains('stale')).length, read = () => document.getElementById('tread').textContent.replace(/\s/g, ''), t0 = performance.now(), tick = () => new Promise(r => setTimeout(r, 5));
+      while (!(panes().length === 3 && stale() > 0 && stale() < 3) && performance.now() - t0 < 6000) await tick();
+      const waiting = stale(), linked = read(), s = document.getElementById('scrub'); s.value = +s.max; s.dispatchEvent(new Event('input', { bubbles: true })); const moved = read();
+      while (stale() > 0 && performance.now() - t0 < 12000) await tick();
+      await new Promise(r => setTimeout(r, 200)); return { waiting, linked, moved, after: read() }; });
+    check('link-head-yields-to-the-reader', h.waiting > 0 && /^40\//.test(h.linked) && h.moved !== h.linked && h.after === '200/200', `a link with head=40 opens at ${h.linked} with ${h.waiting} pane(s) still computing; the reader moves the playhead to the end (${h.moved}) and it is still at the end when the last pane arrives (${h.after}), not back at 40`); }
   { const heavy = withFixture('heavy.js'); await q.goto('about:blank'); await q.goto(pageUrl(heavy, '?model=heavy&sweep=fail'));
     await q.waitForFunction(() => document.querySelectorAll('#views .pane.ref').length === 2 && !document.querySelector('#views .pane.stale'), null, { timeout: 60000 }).catch(() => {});
     await q.locator('#pinBtn').click(); await wait(200); const text = await q.locator('#pinBtn').innerText(), chunked = await bar();

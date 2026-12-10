@@ -198,7 +198,7 @@
   const attnEntropy = (p) => { let H=0; for(const q of p) if(q>1e-12) H -= q*Math.log(q); return H; };
   const attn = { softmax: attnSoftmax, entropy: attnEntropy };
 
-  const PLANE = { starts:7, iters:40, h:1e-6, tol:1e-9, same:1e-4, flat:1e-14, edge:1e-6, zero:1e-8 };
+  const PLANE = { starts:7, iters:100, h:1e-6, tol:1e-9, same:1e-4, flat:1e-24, edge:1e-6, zero:1e-8 };
   const planeScan = (f, x, y, n) => { const dx=new Float64Array(n*n), dy=new Float64Array(n*n), speed=new Float64Array(n*n); let max=0;
     for(let i=0;i<n;i++) for(let j=0;j<n;j++){ const v=f(x[0]+(x[1]-x[0])*i/(n-1), y[0]+(y[1]-y[0])*j/(n-1)), q=j*n+i; dx[q]=v[0]; dy[q]=v[1]; speed[q]=Math.hypot(v[0],v[1]); if(speed[q]>max) max=speed[q]; }
     return { n, x:[x[0],x[1]], y:[y[0],y[1]], dx, dy, speed, max }; };
@@ -210,10 +210,11 @@
     let moving=false; for(let i=0;i<N && !moving;i++) for(let j=0;j<N && !moving;j++) moving=speed(f(...start(i,j)))>0;
     if(!moving) return out;
     for(let i=0;i<N;i++) for(let j=0;j<N;j++){ let [a,b]=start(i,j), ba=a, bb=b, best=Infinity;
-      for(let k=0;k<PLANE.iters;k++){ const v=f(a,b), r=speed(v), J=planeJac(f,a,b,hx,hy), det=J[0]*J[3]-J[1]*J[2], rate=planeRate(J);
-        if(r<=PLANE.tol*rate){ if(!(r<best)) break; ba=a; bb=b; best=r; if(r===0) break; } else if(best<Infinity) break;
-        if(!(abs(det)>PLANE.flat*rate*rate)) break;
-        a-=(J[3]*v[0]-J[1]*v[1])/det; b-=(J[0]*v[1]-J[2]*v[0])/det; if(!isFinite(a) || !isFinite(b)) break; }
+      for(let k=0;k<PLANE.iters;k++){ const v=f(a,b), r=speed(v); if(r===0){ ba=a; bb=b; best=0; break; }
+        const J=planeJac(f,a,b,hx,hy), det=J[0]*J[3]-J[1]*J[2], rate=planeRate(J); if(!(abs(det)>PLANE.flat*rate*rate)) break;
+        const da=(J[3]*v[0]-J[1]*v[1])/det, db=(J[0]*v[1]-J[2]*v[0])/det; if(!isFinite(da) || !isFinite(db)) break;
+        if(Math.hypot(da/wx, db/wy)<=PLANE.tol){ if(!(r<best)) break; ba=a; bb=b; best=r; } else if(best<Infinity) break;
+        a-=da; b-=db; }
       a=ba; b=bb; const ex=wx*PLANE.edge, ey=wy*PLANE.edge; if(best===Infinity || a<x[0]-ex || a>x[1]+ex || b<y[0]-ey || b>y[1]+ey) continue; a=Math.min(Math.max(a,x[0]),x[1]); b=Math.min(Math.max(b,y[0]),y[1]);
       if(out.some(q=>Math.hypot((q.x-a)/wx,(q.y-b)/wy)<PLANE.same)) continue;
       out.push({ x:a, y:b, kind:planeKind(planeJac(f,a,b,hx,hy)) }); }

@@ -6,7 +6,7 @@ const HERE = new URL('./', import.meta.url);
 const ARGV = process.argv.slice(2);
 const optOf = f => { const i = ARGV.indexOf(f), v = i >= 0 ? ARGV[i + 1] : undefined; return v !== undefined && !v.startsWith('--') ? v : undefined; };
 const FLAGS = ['--report', '--snapshot', '--against', '--seeds'];
-const MAX_REL_TOL = 0.5, STUB_CANVAS = [600, 400], SNAPSHOT_SEED = 'seed-1', CHANGES = ['up', 'down', 'same'], SAME_EPS = 1e-9, STEP_EPS = 1e-6, INNER = [0.25, 0.5, 0.75], LINK_NAMES = ['seed'], ASK_COUNT = 8, PAGE_SEED_FALLBACK = 'ccn-sim', MAX_DIGITS = 8;
+const MAX_REL_TOL = 0.5, STUB_CANVAS = [600, 400], SNAPSHOT_SEED = 'seed-1', CHANGES = ['up', 'down', 'same'], SAME_EPS = 1e-9, STILL_TOL = 1e-3, STEP_EPS = 1e-6, INNER = [0.25, 0.5, 0.75], LINK_NAMES = ['seed'], ASK_COUNT = 8, PAGE_SEED_FALLBACK = 'ccn-sim', MAX_DIGITS = 8;
 const PROVENANCE = ['paper', 'assumed', 'inferred'];
 let fails = 0, warns = 0;
 const WARNINGS = [];
@@ -358,8 +358,8 @@ for (const id of usable) {
           if (!SIM.expectHeld(e, va, vb)) bad.push(`question ${i + 1}: '${e.metric}' should ${near ? 'end within ' + e.within + ' of ' + e.near : 'go ' + e.change} but went ${va} → ${vb} (seed ${seed})`); }
         claims.forEach((c, j) => { if (j !== Qn.answer && c.length && c.every(e => SIM.expectHeld(e, ...went(e)))) bad.push(`question ${i + 1}: option ${j + 1} is not the answer, but the simulation does what it claims (seed ${seed})`); }); }
         catch (e) { bad.push(`question ${i + 1}: ${e.message}`); } }
-      for (const e of right) { const from = (starts[e.metric] || []).filter(isNum), band = e.near !== undefined ? e.near : e.change === 'same' ? from[0] : undefined, pool = ((SEEN[id] || {})[e.metric] || []).concat(from), moves = Math.max(...pool) - Math.min(...pool) > SAME_EPS * Math.max(1, Math.abs(band));
-        if (isNum(band) && pool.length && moves && pool.every(v => Math.abs(v - band) <= e.within)) bad.push(`question ${i + 1}: the expect on '${e.metric}' cannot fail — at no state the gate ran (the start of the question, each control's ends and inner values, the presets) is the metric more than ${e.within} from ${band}: narrow within`); } });
+      for (const e of right) { const from = (starts[e.metric] || []).filter(isNum), band = e.near !== undefined ? e.near : e.change === 'same' ? from[0] : undefined, pool = ((SEEN[id] || {})[e.metric] || []).concat(from), size = Math.max(1, Math.abs(band)), moves = Math.max(...pool) - Math.min(...pool) > SAME_EPS * size;
+        if (isNum(band) && pool.length && (moves || e.within > STILL_TOL * size) && pool.every(v => Math.abs(v - band) <= e.within)) bad.push(`question ${i + 1}: the expect on '${e.metric}' cannot fail — at no state the gate ran (the start of the question, each control's ends and inner values, the presets) is the metric more than ${e.within} from ${band}: narrow within`); } });
     if (bad.length) BROKEN.add(id);
     console.log(`  ${label(m)}[${ok(!bad.length)}]  ${ms.length} metric${ms.length === 1 ? '' : 's'}` + (qs.length ? `, ${checked} of ${qs.length} question${qs.length === 1 ? '' : 's'} checked` : '') + (bad.length ? '  ' + bad.slice(0, 3).join(' | ') + (bad.length > 3 ? ` | and ${bad.length - 3} more` : '') : ''));
   }
@@ -545,6 +545,8 @@ const LIBRARY_CHECKS = t => {
     t.ok(kinds((x, y) => [y, -x]) === 'centre' && kinds((x, y) => [x * x, -y]) === 'degenerate' && line.length > 1 && line.every(k => k === 'degenerate'), `plane: a rotation is a centre; a double root and a line of fixed points are degenerate, so none of them is called stable or unstable (found ${kinds((x, y) => [y, -x])}; ${kinds((x, y) => [x * x, -y])}; ${line.length} × ${line[0]})`);
     t.ok([1e-8, 1e6].every(c => kinds((x, y) => [c * x * (1 - x * x), -c * y]) === 'stable,saddle,stable') && kinds(f, [-2000, 2000]) === 'stable,saddle,stable', 'plane: fixedPoints finds the same three points when the flow is scaled by 1e-8 or 1e6, and when one axis of the box is a thousand times the other');
     t.ok(L.plane.fixedPoints((x, y) => [-x + 0.5 + Math.exp(8 * (x - 2)), x - y], [0, 6], [0, 6]).map(q => q.kind).join() === 'stable,saddle' && kinds((x, y) => [-x, -y / 2e6]) === 'stable' && kinds((x, y) => [x, -y / 2e6]) === 'saddle', 'plane: a flow that grows by many orders of magnitude across the box keeps its two fixed points and gains none; a node and a saddle whose two rates differ two-million-fold are not called degenerate');
+    const cube = L.plane.fixedPoints((x, y) => [-((x - 0.3) ** 3), -((y - 0.3) ** 3)], box, box);
+    t.ok(kinds((x, y) => [-1e3 * (x - 1), 1e-5 * (y * y + 0.1)]) === '' && cube.length === 1 && Math.hypot(cube[0].x - 0.3, cube[0].y - 0.3) < 1e-6, `plane: a fast variable beside a slow drift that never stops has no fixed point, and a root where the whole Jacobian vanishes is found once (found ${kinds((x, y) => [-1e3 * (x - 1), 1e-5 * (y * y + 0.1)]) || 'none'}; ${cube.length} at the cubic root)`);
     const lv = L.plane.fixedPoints((x, y) => [x * (1 - x - 0.5 * y), y * (1 - y - 0.5 * x)], [0, 2], [0, 2]), show = lv.map(q => `(${q.x.toFixed(2)}, ${q.y.toFixed(2)}) ${q.kind}`).join(', ');
     t.ok(show === '(0.00, 0.00) unstable, (0.00, 1.00) saddle, (0.67, 0.67) stable, (1.00, 0.00) saddle', `plane: fixedPoints of two competing populations on [0, 2]² finds the four, the ones on the edge of the box included (found ${show})`);
     t.ok(P.n === 5 && P.speed[2 * 5 + 2] === 0 && P.dx[2 * 5 + 4] === -6 && P.dy[4 * 5 + 2] === -2 && P.max === Math.hypot(6, 2), 'plane: scan samples the flow on an n × n grid (row j, column i at j·n + i) with its speed and the largest speed'); }
