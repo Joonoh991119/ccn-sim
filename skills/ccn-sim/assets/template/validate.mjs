@@ -182,6 +182,8 @@ const sameVal = (a, b) => a === b || (typeof a === 'number' && typeof b === 'num
 const offStep = (sp, v) => { if (sp.type || !isNum(v) || !isNum(sp.min) || !(sp.step > 0)) return false; const q = (v - sp.min) / sp.step; return Math.abs(q - Math.round(q)) > STEP_EPS; };
 const optionText = o => typeof o === 'string' ? o : (o && typeof o === 'object' && typeof o.text === 'string') ? o.text : null;
 const expectsOf = o => (o && typeof o === 'object' && o.expect !== undefined) ? [].concat(o.expect) : [];
+const claimsOf = Qn => (Array.isArray(Qn.options) ? Qn.options : []).map(o => listOf(expectsOf(o)));
+const listOf = v => Array.isArray(v) ? v.filter(o => o && typeof o === 'object') : [];
 const whenOf = s => (s.when && typeof s.when === 'object') ? Object.entries(s.when) : [];
 const shownIn = (m, st) => paramsOf(m).filter(s => whenOf(s).every(([k, v]) => [].concat(v).some(one => sameVal(st[k], one)))).map(s => s.name);
 function lintModel(key, m) {
@@ -226,13 +228,14 @@ function lintModel(key, m) {
         if (twin) bad.push(same(full(twin), full(P)) ? `preset '${P.name}' gives the same state as '${twin.name}', so both light up together` : `preset '${P.name}' differs from '${twin.name}' only in controls that are hidden in both, so a reader sees the same controls under two names`);
         for (const [k, v] of Object.entries(P.params)) { const sp = byName[k], why = sp ? valueProblem(sp, k, v) : null;
           if (!sp) bad.push(`preset '${P.name}' sets '${k}', which is not a parameter`); else if (why) bad.push(`preset '${P.name}': ${why}`); } }); } }
+  const asked = (Array.isArray(m.questions) ? m.questions : []).flatMap(Qn => [Qn && Qn.from, Qn && Qn.set]), given = k => [defaults, ...(Array.isArray(m.presets) ? m.presets : []).map(P => P && P.params), ...asked].filter(o => o && typeof o === 'object' && o[k] !== undefined).map(o => o[k]);
+  const stops = (sp, k, one) => !valueProblem(sp, k, one) && (!offStep(sp, one) || given(k).some(g => sameVal(g, one)));
   for (const s of paramsOf(m)) { if (s.when === undefined) continue;
     if (!s.when || typeof s.when !== 'object' || !Object.keys(s.when).length) { bad.push(`param '${s.name}': when must name another parameter and the value at which this control shows`); continue; }
     for (const [k, v] of Object.entries(s.when)) { const sp = byName[k]; if (!sp || k === s.name) { bad.push(`param '${s.name}': when names '${k}', which is not another parameter`); continue; }
       if (![].concat(v).length) bad.push(`param '${s.name}': when lists no value of '${k}', so the control can never show`);
-      for (const one of [].concat(v)) { const why = valueProblem(sp, k, one) || (offStep(sp, one) ? `'${k}' = ${one} is not a value its slider stops at (from ${sp.min} in steps of ${sp.step})` : null); if (why) bad.push(`param '${s.name}', when: ${why}`); } } }
-  { const asked = (Array.isArray(m.questions) ? m.questions : []).flatMap(Qn => [Qn && Qn.from, Qn && Qn.set]), given = k => [defaults, ...(Array.isArray(m.presets) ? m.presets : []).map(P => P && P.params), ...asked].filter(o => o && typeof o === 'object' && o[k] !== undefined).map(o => o[k]);
-    const open = new Set(paramsOf(m).filter(s => s.when === undefined).map(s => s.name)), fits = ([k, v]) => !!byName[k] && [].concat(v).some(one => open.has(k) ? !valueProblem(byName[k], k, one) && !offStep(byName[k], one) : given(k).some(g => sameVal(g, one)));
+      for (const one of [].concat(v)) { const why = valueProblem(sp, k, one) || (stops(sp, k, one) ? null : `'${k}' = ${one} is not a value its slider stops at (from ${sp.min} in steps of ${sp.step}), and no default, preset or question gives it`); if (why) bad.push(`param '${s.name}', when: ${why}`); } } }
+  { const open = new Set(paramsOf(m).filter(s => s.when === undefined).map(s => s.name)), fits = ([k, v]) => !!byName[k] && [].concat(v).some(one => open.has(k) ? stops(byName[k], k, one) : given(k).some(g => sameVal(g, one)));
     for (let grew = true; grew;) { grew = false; for (const s of paramsOf(m)) if (!open.has(s.name) && whenOf(s).length && whenOf(s).every(fits)) { open.add(s.name); grew = true; } }
     for (const s of paramsOf(m)) if (!open.has(s.name) && whenOf(s).length && whenOf(s).every(([k, v]) => byName[k] && k !== s.name && [].concat(v).length)) bad.push(`param '${s.name}' can never show: no default, preset or question, and no control a reader can reach, gives ${whenOf(s).filter(q => !fits(q)).map(([k, v]) => `'${k}' the value ${[].concat(v).join(' or ')}`).join(' and ')}`); }
   const metricKeys = new Set();
@@ -257,7 +260,10 @@ function lintModel(key, m) {
         if (!o || typeof o !== 'object' || !Object.keys(o).length) { bad.push(`${at}: ${field} must set at least one parameter`); continue; }
         for (const [k, v] of Object.entries(o)) { const sp = byName[k], why = sp ? valueProblem(sp, k, v) : `'${k}' is not a parameter`; if (why) bad.push(`${at}, ${field}: ${why}`); } }
       { const start = { ...defaults, ...((Qn.from && typeof Qn.from === 'object') ? Qn.from : {}) };
-        for (const [k, v] of Object.entries((Qn.set && typeof Qn.set === 'object') ? Qn.set : {})) if (byName[k] && sameVal(v, start[k])) bad.push(`${at}, set: '${k}' = ${v} is the value the question starts from, so the change it asks about changes nothing`); }
+        const set = (Qn.set && typeof Qn.set === 'object') ? Qn.set : {}, end = { ...start, ...set }, hidden = (o, st) => Object.keys((o && typeof o === 'object') ? o : {}).filter(k => byName[k] && !shownIn(m, st).includes(k));
+        for (const [k, v] of Object.entries(set)) if (byName[k] && sameVal(v, start[k])) bad.push(`${at}, set: '${k}' = ${v} is the value the question starts from, so the change it asks about changes nothing`);
+        for (const k of hidden(set, end)) bad.push(`${at}, set: '${k}' is a control that is hidden in the state the question ends in, so the reader sees nothing move`);
+        for (const k of hidden(Qn.from, start)) bad.push(`${at}, from: '${k}' is a control that is hidden in the state the question starts from`); }
       if (Qn.expect !== undefined) bad.push(`${at}: expect belongs to an option, not to the question — write the option it supports as { text, expect }, so the gate can tell which option the simulation agrees with`);
       if (Qn.lens !== undefined && !(m.lenses && Object.prototype.hasOwnProperty.call(m.lenses, Qn.lens))) bad.push(`${at}: '${Qn.lens}' is not a lens of this model`);
       for (const e of (Array.isArray(Qn.options) ? Qn.options : []).flatMap(expectsOf)) { if (!e || !metricKeys.has(e.metric)) bad.push(`${at}: expect names '${e && e.metric}', which is not a metric of this model`);
@@ -322,14 +328,14 @@ console.log('\n--- parameter extremes and presets (simulate stays finite, views 
 for (const id of usable) {
   const m = SIM.MODELS[id], base = def(id), bad = [], seen = SEEN[id] = {}; let draws = 0;
   const shown = s => Object.fromEntries(Object.entries(s.when || {}).map(([k, v]) => [k, [].concat(v)[0]]));
-  const cases = paramsOf(m).flatMap(s => extremesOf(s).map(v => [`${s.name}=${v}`, { ...base, ...shown(s), [s.name]: v }])).concat((m.presets || []).map(P => [`preset '${P.name}'`, { ...base, ...P.params }]))
-    .concat((m.metrics || []).length ? paramsOf(m).flatMap(s => innerOf(s).map(v => [`${s.name}=${v}`, { ...base, ...shown(s), [s.name]: v }, true])) : []);
+  const cases = paramsOf(m).flatMap(s => extremesOf(s).map(v => [`${s.name}=${v}`, { ...base, ...shown(s), [s.name]: v }])).concat(listOf(m.presets).map(P => [`preset '${P.name}'`, { ...base, ...P.params }]))
+    .concat(listOf(m.metrics).length ? paramsOf(m).flatMap(s => innerOf(s).map(v => [`${s.name}=${v}`, { ...base, ...shown(s), [s.name]: v }, true])) : []);
   for (const [what, p, inner] of cases) {
     try {
       const d = m.simulate({ ...p }, env('p-' + id + '-' + what.replace('=', ''), p));
       if (!d || typeof d !== 'object') { bad.push(`${what}(no data)`); continue; }
       if (!allFinite(d)) bad.push(`${what}(non-finite data)`);
-      for (const M of (m.metrics || [])) { const v = M.value(d, p), th = M.theory ? M.theory(p) : null; if (!(v === null || isNum(v))) bad.push(`${what}(metric '${M.key}' gave ${v}: a number, or null where it does not apply)`); if (!(th === null || isNum(th))) bad.push(`${what}(the theory of metric '${M.key}' gave ${th})`); if (isNum(v)) (seen[M.key] = seen[M.key] || []).push(v); }
+      for (const M of listOf(m.metrics)) { const v = M.value(d, p), th = M.theory ? M.theory(p) : null; if (!(v === null || isNum(v))) bad.push(`${what}(metric '${M.key}' gave ${v}: a number, or null where it does not apply)`); if (!(th === null || isNum(th))) bad.push(`${what}(the theory of metric '${M.key}' gave ${th})`); if (isNum(v)) (seen[M.key] = seen[M.key] || []).push(v); }
       if (inner) continue;
       const r = renderModel(m, p, d); draws += r.draws; if (!r.good) bad.push(`${what}(views:${r.text.replace(/\s+/g, ' ')}${r.threw.length ? ' — ' + r.threw[0].msg : ''})`);
     } catch (e) { bad.push(`${what}: ${e.message}`); }
@@ -338,21 +344,22 @@ for (const id of usable) {
   console.log(`  ${label(m)}[${ok(!bad.length)}]  ${draws} draws` + (bad.length ? '  ' + bad.slice(0, 3).join(' | ') : ''));
 }
 
-{ const asked = usable.filter(id => (SIM.MODELS[id].metrics || []).length || (SIM.MODELS[id].questions || []).length);
+{ const asked = usable.filter(id => listOf(SIM.MODELS[id].metrics).length || listOf(SIM.MODELS[id].questions).length);
   if (asked.length) console.log(`\n--- metrics and questions (each metric has a value at the defaults; on ${ASK_SEEDS.length} seeds, the page's default seed '${ASK_SEEDS[0]}' first, the simulation does what the answer of each question claims and not what another option claims; no such claim holds everywhere) ---`);
   for (const id of asked) {
-    const m = SIM.MODELS[id], base = def(id), bad = [], ms = m.metrics || [], qs = m.questions || [], run = (p, seed) => m.simulate({ ...p }, env(seed, p)); let checked = 0;
+    const m = SIM.MODELS[id], base = def(id), bad = [], ms = listOf(m.metrics), qs = listOf(m.questions), run = (p, seed) => m.simulate({ ...p }, env(seed, p)); let checked = 0;
     try { const d = run(base, 'metrics-' + id); for (const M of ms) { const v = M.value(d, base); if (!isNum(v)) bad.push(`metric '${M.key}' has no value at the defaults (${v})`); } } catch (e) { bad.push('metrics at the defaults: ' + e.message); }
-    qs.forEach((Q0, i) => { const Qn = Q0 || {}, claims = (Array.isArray(Qn.options) ? Qn.options : []).map(expectsOf), right = claims[Qn.answer] || [], start = { ...base, ...(Qn.from || {}) }, end = { ...start, ...Qn.set }, starts = {};
+    qs.forEach((Qn, i) => { const claims = claimsOf(Qn), right = claims[Qn.answer] || [], start = { ...base, ...(Qn.from || {}) }, end = { ...start, ...Qn.set }, starts = {};
       if (!right.length) warn(`${id}: the answer of question ${i + 1} carries no expect, so the gate cannot tell whether it is right — write that option as { text, expect: { metric, change: 'up' | 'down' | 'same' } } or { text, expect: { metric, near, within } }`); else checked++;
       if (!claims.some(c => c.length)) return;
+      if (right.length && !claims.some((c, j) => j !== Qn.answer && c.length)) warn(`${id}: no wrong option of question ${i + 1} carries an expect, so the gate checks its answer against nothing the reader could have chosen instead — write the wrong options a metric can express as { text, expect }`);
       for (const seed of ASK_SEEDS) { try { const a = run(start, seed), b = run(end, seed), went = e => { const M = ms.find(q => q.key === e.metric); return [M.value(a, start), M.value(b, end)]; };
         for (const e of right) { const [va, vb] = went(e), near = e.near !== undefined; (starts[e.metric] = starts[e.metric] || []).push(va);
           if (!SIM.expectHeld(e, va, vb)) bad.push(`question ${i + 1}: '${e.metric}' should ${near ? 'end within ' + e.within + ' of ' + e.near : 'go ' + e.change} but went ${va} → ${vb} (seed ${seed})`); }
         claims.forEach((c, j) => { if (j !== Qn.answer && c.length && c.every(e => SIM.expectHeld(e, ...went(e)))) bad.push(`question ${i + 1}: option ${j + 1} is not the answer, but the simulation does what it claims (seed ${seed})`); }); }
         catch (e) { bad.push(`question ${i + 1}: ${e.message}`); } }
-      for (const e of right) { const from = (starts[e.metric] || []).filter(isNum), band = e.near !== undefined ? e.near : e.change === 'same' ? from[0] : undefined, pool = ((SEEN[id] || {})[e.metric] || []).concat(from);
-        if (isNum(band) && pool.length && pool.every(v => Math.abs(v - band) <= e.within)) bad.push(`question ${i + 1}: the expect on '${e.metric}' cannot fail — at no state the gate ran (the start of the question, each control's ends and inner values, the presets) is the metric more than ${e.within} from ${band}: narrow within`); } });
+      for (const e of right) { const from = (starts[e.metric] || []).filter(isNum), band = e.near !== undefined ? e.near : e.change === 'same' ? from[0] : undefined, pool = ((SEEN[id] || {})[e.metric] || []).concat(from), moves = Math.max(...pool) - Math.min(...pool) > SAME_EPS * Math.max(1, Math.abs(band));
+        if (isNum(band) && pool.length && moves && pool.every(v => Math.abs(v - band) <= e.within)) bad.push(`question ${i + 1}: the expect on '${e.metric}' cannot fail — at no state the gate ran (the start of the question, each control's ends and inner values, the presets) is the metric more than ${e.within} from ${band}: narrow within`); } });
     if (bad.length) BROKEN.add(id);
     console.log(`  ${label(m)}[${ok(!bad.length)}]  ${ms.length} metric${ms.length === 1 ? '' : 's'}` + (qs.length ? `, ${checked} of ${qs.length} question${qs.length === 1 ? '' : 's'} checked` : '') + (bad.length ? '  ' + bad.slice(0, 3).join(' | ') + (bad.length > 3 ? ` | and ${bad.length - 3} more` : '') : ''));
   }
@@ -537,6 +544,7 @@ const LIBRARY_CHECKS = t => {
     const kinds = (g, by = box) => L.plane.fixedPoints(g, box, by).map(q => q.kind).join(), line = kinds((x, y) => [0, -y]).split(',');
     t.ok(kinds((x, y) => [y, -x]) === 'centre' && kinds((x, y) => [x * x, -y]) === 'degenerate' && line.length > 1 && line.every(k => k === 'degenerate'), `plane: a rotation is a centre; a double root and a line of fixed points are degenerate, so none of them is called stable or unstable (found ${kinds((x, y) => [y, -x])}; ${kinds((x, y) => [x * x, -y])}; ${line.length} × ${line[0]})`);
     t.ok([1e-8, 1e6].every(c => kinds((x, y) => [c * x * (1 - x * x), -c * y]) === 'stable,saddle,stable') && kinds(f, [-2000, 2000]) === 'stable,saddle,stable', 'plane: fixedPoints finds the same three points when the flow is scaled by 1e-8 or 1e6, and when one axis of the box is a thousand times the other');
+    t.ok(L.plane.fixedPoints((x, y) => [-x + 0.5 + Math.exp(8 * (x - 2)), x - y], [0, 6], [0, 6]).map(q => q.kind).join() === 'stable,saddle' && kinds((x, y) => [-x, -y / 2e6]) === 'stable' && kinds((x, y) => [x, -y / 2e6]) === 'saddle', 'plane: a flow that grows by many orders of magnitude across the box keeps its two fixed points and gains none; a node and a saddle whose two rates differ two-million-fold are not called degenerate');
     const lv = L.plane.fixedPoints((x, y) => [x * (1 - x - 0.5 * y), y * (1 - y - 0.5 * x)], [0, 2], [0, 2]), show = lv.map(q => `(${q.x.toFixed(2)}, ${q.y.toFixed(2)}) ${q.kind}`).join(', ');
     t.ok(show === '(0.00, 0.00) unstable, (0.00, 1.00) saddle, (0.67, 0.67) stable, (1.00, 0.00) saddle', `plane: fixedPoints of two competing populations on [0, 2]² finds the four, the ones on the edge of the box included (found ${show})`);
     t.ok(P.n === 5 && P.speed[2 * 5 + 2] === 0 && P.dx[2 * 5 + 4] === -6 && P.dy[4 * 5 + 2] === -2 && P.max === Math.hypot(6, 2), 'plane: scan samples the flow on an n × n grid (row j, column i at j·n + i) with its speed and the largest speed'); }

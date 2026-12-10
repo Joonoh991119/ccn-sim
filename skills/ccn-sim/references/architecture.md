@@ -210,9 +210,10 @@ print the same text. Layers:
 1. **Schema** — for every model: `id` equals its `MODELS` key, uses only letters, digits, `_`, `-`,
    and is not a reserved link name; parameter names are unique identifiers with a label, and none is
    `seed` (a link writes the seed of a pinned result as `pin.seed`); every `when` can be met by a
-   reader (no empty list, no value off the other control's steps, no cycle), counting the values
-   presets and questions set; two presets do not show the same visible controls; a question's `set`
-   changes every control it names and its `expect`s sit on its options; numeric
+   reader (no empty list, no value off the other control's steps unless a default, preset or
+   question gives it, no cycle); two presets do not show the same visible controls; a question's
+   `set` changes every control it names, names none that `when` hides in the end state, and its
+   `expect`s sit on its options; numeric
    controls have `min < max`, `step > 0` and a default inside the range; `enum` and `bool` controls
    are well-formed; every view has a `title` and a `draw`; every lens has a `label`. `MODEL_ORDER`
    and `MODELS` agree. A model in `MODELS` that `MODEL_ORDER` leaves out has no tab: the gate
@@ -231,7 +232,8 @@ print the same text. Layers:
    page's default seed first; `--seeds N` tries more) the simulation does what the `expect` of each
    question's answer claims and does not do what the `expect` of any other option claims. An
    `expect` of the answer that no state the gate ran can miss (a `near` or `same` band wider than
-   the metric ever moves) fails; an answer without `expect` is a warning.
+   the metric ever moves) fails; an answer without `expect`, and an answer none of whose wrong
+   options has one, are warnings.
 5. **A per-model analytic check** — a property the science guarantees, checked against an
    independent reference where one exists (the drift-diffusion error rate and mean decision time
    against the closed forms; SIR mass conservation; the Bayes-filter trajectory against a second

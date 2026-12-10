@@ -288,9 +288,9 @@ if (byId.ddm) { tag = 'query-params'; await p.goto(pageUrl(T, '?model=ddm&p.z=2&
   await open('?model=counted&still=1'); await q.locator('#w_x .fbtn.sweep').click(); await wait(300); await typed(TWELVE);
   const one = await q.evaluate(async () => { const from = window.__runX.length, n = document.getElementById('f_n'); n.value = 5; n.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 1200)); return window.__runX.slice(from); });
   check('sweep-no-live-run', one.length === 12 && new Set(one).size === 12, `one slider move with a sweep of 12 values makes ${one.length} runs, one per value (${[...one].sort((a, b) => a - b).join(' ')})`);
-  await typed('0:0.1:2'); const many = await bar(); await typed('0:0.2:2'); const fits = await bar();
-  check('sweep-too-many-values', many.vals === TWELVE && /0:0\.1:2 is 21 values and a sweep takes at most 12\. A step of 0\.2 fits\./.test(many.hint) && many.hint === many.said + ' The sweep keeps the values it had.' && fits.vals.split(',').length === 11,
-    `a typed range of 21 values is refused in the sweep bar ("${many.hint}") and the 12 values stay; the step it names gives ${fits.vals.split(',').length} values`);
+  await typed('0:0.1:2'); const many = await bar(); await typed('0:0.5:100'); const past = await bar(); await typed('0:0.2:2'); const fits = await bar();
+  check('sweep-too-many-values', many.vals === TWELVE && /0:0\.1:2 is 21 values inside the range of the control and a sweep takes at most 12\. A step of 0\.2 fits\./.test(many.hint) && many.hint === many.said + ' The sweep keeps the values it had.' && past.vals === '0, 0.5, 1, 1.5, 2' && fits.vals.split(',').length === 11,
+    `a typed range of 21 values is refused in the sweep bar ("${many.hint}") and the 12 values stay; the step it names gives ${fits.vals.split(',').length} values; a range that runs past the control (0:0.5:100) keeps the values inside it (${past.vals})`);
   const [dl] = await Promise.all([q.waitForEvent('download'), q.locator('#dataBtn').click()]); const saved = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
   check('save-data-in-a-sweep', saved.swept === 'x' && saved.data === null && saved.sweep.length === 11 && saved.sweep.filter(P => P.metrics[0].value != null).length === 8 && saved.panes.length === 4 && saved.panes.filter(P => P.data).length === 3,
     `Save data during a sweep names the swept control (${saved.swept}), holds no result for its own value, ${saved.sweep.length} sweep points and ${saved.panes.length} panes, the one below the fixture's floor marked as failed`);
@@ -306,6 +306,10 @@ if (byId.ddm) { tag = 'query-params'; await p.goto(pageUrl(T, '?model=ddm&p.z=2&
   await open('?model=counted&still=1'); await q.evaluate(() => { window.__theoryN = []; }); await q.locator('#w_n .fbtn.sweep').click(); await wait(500);
   const at = await q.evaluate(() => [...new Set(window.__theoryN)].sort((a, b) => a - b));
   check('theory-at-whole-numbers', at.length === 8 && at.every(Number.isInteger), `the theory of a metric swept over a whole-number control is evaluated at ${at.join(', ')}`);
+  { const heavy = withFixture('heavy.js'); await q.goto('about:blank'); await q.goto(pageUrl(heavy, '?model=heavy&sweep=fail'));
+    await q.waitForFunction(() => document.querySelectorAll('#views .pane.ref').length === 2 && !document.querySelector('#views .pane.stale'), null, { timeout: 60000 }).catch(() => {});
+    await q.locator('#pinBtn').click(); await wait(200); const text = await q.locator('#pinBtn').innerText(), chunked = await bar();
+    check('pin-from-a-sweep-chunked', text === 'Unpin' && !chunked.shown && chunked.panes === 1, `Pin during a sweep of a model that fills in through runChunks pins at once (button "${text}", ${chunked.panes} reference pane) while the live result is still computing`); }
   check('counted-fixture-errors', perr.length === 0, `${perr.length} page errors on the counted fixture${perr.length ? ': ' + perr[0] : ''}`);
   await q.context().close(); }
 
@@ -447,6 +451,13 @@ else { tag = 'teach'; const q = await newPage(), wait = ms => q.waitForTimeout(m
   check('question-missed-on-seed', /^Right\. /.test(tm.why) && /This sample \(seed seed-k4fo\) does not show it: pool 1 wins \d+ % → \d+ %/.test(tm.why) && ![t1.why, t3.why].some(w => w.includes('does not show it')),
     `on a seed where the result misses the expectation (attractor question 1 on seed-k4fo) the answer says so: "${(tm.why.match(/This sample.*$/) || [''])[0]}"; on the default seed it does not`);
 
+  if (byId.sir && byId.bayes) { const before = errs.length; await q.goto('about:blank'); await q.goto(pageUrl(T, '?model=sir&still=1')); await wait(400); await q.locator('#w_R0 .fbtn.sweep').click(); await wait(600);
+    const lensQ = await q.evaluate(() => SIM.MODELS.sir.questions[0].lens || null); await q.locator('#tryOpts button').first().click(); await wait(800); const ts = await tryState(), barGone = await q.evaluate(() => document.getElementById('sweepBar').hidden);
+    check('question-during-a-sweep', errs.length === before && ts.why.length > 10 && ts.refs > 0 && barGone && (!lensQ || ts.lens === lensQ), `answering a question while a sweep is on ends the sweep, pins the start and opens lens ${ts.lens} with ${errs.length - before} errors`);
+    await q.goto('about:blank'); await q.goto(pageUrl(T, '?model=bayes&sweep=nTrials&still=1')); await wait(900);
+    const long = await q.evaluate(() => ({ read: document.getElementById('tread').textContent.replace(/,/g, ''), top: Math.max(...document.getElementById('sweepVals').value.split(',').map(Number)) }));
+    check('sweep-playhead-longest', long.read.replace(/\s/g, '') === `${long.top}/${long.top}`, `a sweep over the number of trials reads "${long.read}" at the end of the playhead, the length of its longest pane (${long.top})`); }
+  else skip(['question-during-a-sweep', 'sweep-playhead-longest'], "needs the shipped 'sir' and 'bayes' examples");
   const dir = withFixture('slow.js');
   await r.goto('about:blank'); await r.goto(pageUrl(dir, '?model=slow')); await r.waitForTimeout(300); const off = await r.evaluate(() => document.getElementById('w_gain').hidden);
   await r.locator('#f_count button').nth(2).click(); await r.waitForTimeout(300); const on = await r.evaluate(() => document.getElementById('w_gain').hidden);

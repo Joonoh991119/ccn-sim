@@ -163,12 +163,13 @@ with their references and a tag on each parameter, and the gate holds the model 
   `same` (`within`) or ends `near` a value (`within`). The gate checks on eight seeds, the page's
   default seed first (`node validate.mjs --seeds 300` tries more), that the simulation does what
   the answer's option claims and not what another option claims, so a wrong answer key fails the
-  gate. It also fails a `set` that leaves a control where the question starts, and a `near` or
-  `same` band that no state of the model can miss. If the reader's own seed misses the answer's
+  gate. It also fails a `set` that leaves a control where the question starts or names a control
+  that is hidden when the answer is shown, and a `near` or `same` band that no state of the model
+  can miss. If the reader's own seed misses the answer's
   `expect`, the answer says so and names the seed.
 - `when:{rule:1}` on a parameter shows its control only while the control `rule` has that value.
   The gate fails a `when` no reader can meet: an empty list, a value the other slider does not stop
-  at, or two controls that wait for each other. A parameter cannot be named `seed`.
+  at (unless a default or a preset gives it), or two controls that wait for each other. A parameter cannot be named `seed`.
 
 ## Write its check
 

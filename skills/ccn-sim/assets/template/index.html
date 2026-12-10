@@ -334,8 +334,9 @@ const optText=o=>typeof o==='string' ? o : o.text, optExpect=o=>(o && typeof o==
 function answerTry(k, choice){ const id=S.modelId, Qn=S.model.questions[k], start={...defaultsOf(S.model), ...(Qn.from||{})};
   S.tried[id+'/'+k]=choice; delete S.sweeps[id]; S.seed=seedValue(); const run=sweepRun(start, S.seed);
   if(run.failed) delete S.pins[id]; else S.pins[id]={ params:start, seed:S.seed, data:run.data };
+  S.cards=null; setParams({...start, ...Qn.set});
   if(Qn.lens && S.model.lenses && has(S.model.lenses,Qn.lens) && S.lens!==Qn.lens){ switchLens(Qn.lens); writeHash(); }
-  S.cards=null; setParams({...start, ...Qn.set}); stopPlayback(); S.head=S.maxHead; drawAll(); readout();
+  stopPlayback(); S.head=S.maxHead; drawAll(); readout();
   S.missed[id+'/'+k]=missedOn(Qn, run.failed ? null : run.data, start, S.simError ? null : S.data, S.dataParams); buildTry();
   say((choice===Qn.answer?'Right. ':'Not this time. ')+Qn.why+missedNote(S.missed[id+'/'+k])); }
 function missedOn(Qn, before, start, after, end){ if(!before || !after) return null;
@@ -363,9 +364,9 @@ function sweepValues(sp){ const own=S.sweepVals[S.modelId+'/'+sp.name]; if(own) 
 const paneValues=vals=>vals.length<=SWEEP_PANES ? vals : Array.from({length:SWEEP_PANES}, (_,k)=>vals[Math.round(k*(vals.length-1)/(SWEEP_PANES-1))]);
 function parseSweep(sp, text){ const vals=[], add=t=>{ const v=coerce(sp,t); if(v!==undefined && !vals.some(q=>sameVal(q,v))) vals.push(v); };
   for(const t of String(text).split(/[\s,;]+/).filter(Boolean)){ const r=sp.type ? null : t.split(':').map(Number);
-    if(r && r.length===3 && r.every(Number.isFinite) && r[1]>0 && r[2]>=r[0]){ const n=Math.floor((r[2]-r[0])/r[1]+1e-9)+1;
-      if(n>SWEEP_MAX) return { why:t+' is '+n+' values and a sweep takes at most '+SWEEP_MAX+'. A step of '+snap(sp, Math.ceil((r[2]-r[0])/(SWEEP_MAX-1)/sp.step-1e-9)*sp.step)+' fits.' };
-      for(let k=0;k<n;k++) add(String(snap(sp, r[0]+k*r[1]))); } else add(t); }
+    if(r && r.length===3 && r.every(Number.isFinite) && r[1]>0 && r[2]>=r[0]){ const lo=Math.max(r[0], sp.min), hi=Math.min(r[2], sp.max), k0=Math.max(0, Math.ceil((lo-r[0])/r[1]-1e-9)), k1=Math.floor((hi-r[0])/r[1]+1e-9), n=k1-k0+1;
+      if(n>SWEEP_MAX) return { why:t+' is '+n+' values inside the range of the control and a sweep takes at most '+SWEEP_MAX+'. A step of '+snap(sp, Math.ceil((hi-lo)/(SWEEP_MAX-1)/sp.step-1e-9)*sp.step)+' fits.' };
+      for(let k=k0;k<=k1;k++) add(String(snap(sp, r[0]+k*r[1]))); } else add(t); }
   if(vals.length>SWEEP_MAX) return { why:vals.length+' values were given and a sweep takes at most '+SWEEP_MAX+'.' };
   return vals.length>=2 ? { vals:vals.sort((a,b)=>a-b) } : { why:'A sweep needs at least two values inside the range of the control.' }; }
 const sweepTag=(sp,v)=>fmtVal(sp,v)+(sp.unit?' '+sp.unit:'')+' · '+(sp.label||sp.name);
@@ -393,8 +394,9 @@ const sweepOwed=()=>S.refs.find(R=>R.pending) || (metricsOf().length ? S.points.
 function pumpSweep(){ const mine=++S.pump, key=S.sweepKey;
   const step=()=>{ if(mine!==S.pump || key!==S.sweepKey) return; const R=sweepOwed(); if(!R) return;
     const run=sweepRun(R.params); S.sweepRuns.set(R.value, run);
-    if(R.pending){ Object.assign(R, sweepPane(activeSpec(), R.params, run)); if(S.seqOwed && R.data) bindLens(!S.fresh, S.replay, true); else { dropHud(); drawAll(); } } drawMetrics();
-    if(sweepOwed()) setTimeout(step, 0); else say('Sweep ready.'); };
+    if(R.pending){ Object.assign(R, sweepPane(activeSpec(), R.params, run));
+      if(R.data && S.seqOwed) bindLens(!S.fresh, S.replay, true); else if(R.data && R.max>S.maxHead) bindLens(true, S.playing, true); else { dropHud(); drawAll(); } } drawMetrics();
+    if(sweepOwed()) setTimeout(step, 0); else { boot=false; say('Sweep ready.'); } };
   if(sweepOwed()) setTimeout(step, 0); }
 function haltSweep(){ if(sweepOwed()) S.pump++; }
 function metricValue(M, data, params){ if(!data) return null;
@@ -406,6 +408,9 @@ function metricChip(M, now, was, theory){ const el=document.createElement('span'
   el.appendChild(document.createTextNode(M.label+' '+(was===undefined ? '' : fmtMetric(M,was)+' → '))); b.textContent=fmtMetric(M,now); el.appendChild(b);
   if(theory!=null){ const t=document.createElement('span'); t.className='th'; t.textContent='theory '+fmtMetric(M,theory); el.appendChild(t); }
   return el; }
+function stepsIn(sp, xr, vals){ const k0=Math.ceil((xr[0]-sp.min)/sp.step-1e-9), k1=Math.floor((xr[1]-sp.min)/sp.step+1e-9), every=Math.max(1, Math.ceil((k1-k0)/THEORY_POINTS)), xs=[];
+  for(let k=k0;k<=k1;k+=every) xs.push(snap(sp, sp.min+k*sp.step));
+  return xs.length>1 ? xs : vals; }
 function drawAcross(sp){ const ms=metricsOf(), box=$('#across'), key=JSON.stringify([S.modelId, sp.name, ms.map(M=>M.key)]), cat=!!sp.type, vals=S.points.map(P=>P.value);
   if(S.acrossKey!==key || box.children.length!==ms.length){ S.acrossKey=key; box.textContent='';
     for(const M of ms){ const d=document.createElement('div'); d.className='mplot'; d.appendChild(mkCanvas(M.label+' against '+(sp.label||sp.name))); box.appendChild(d); } }
@@ -414,8 +419,8 @@ function drawAcross(sp){ const ms=metricsOf(), box=$('#across'), key=JSON.string
     S.points.forEach((P,i)=>{ const run=S.sweepRuns.get(P.value), v=(run && run.data) ? metricValue(M, run.data, P.params) : null, x=cat ? i : P.value;
       if(v!=null){ pts.push([x,v]); marks.push({ x, y:v, text:sweepTag(sp,P.value)+' · '+M.label+' '+fmtMetric(M,v) }); }
       if(cat){ const t=theoryValue(M, P.params); if(t!=null) th.push([x,t]); } });
-    if(!cat && typeof M.theory==='function'){ const n=sp.int ? Math.min(THEORY_POINTS, Math.round(xr[1]-xr[0])) : THEORY_POINTS;
-      for(let j=0;j<=n;j++){ const at=xr[0]+(xr[1]-xr[0])*j/n, x=sp.int ? Math.round(at) : at, t=theoryValue(M, {...base, [sp.name]:x}); th.push([x, t==null ? NaN : t]); } }
+    if(!cat && typeof M.theory==='function'){ const xs=sp.int ? stepsIn(sp, xr, vals) : Array.from({length:THEORY_POINTS+1}, (_,j)=>xr[0]+(xr[1]-xr[0])*j/THEORY_POINTS);
+      for(const x of xs){ const t=theoryValue(M, {...base, [sp.name]:x}); th.push([x, t==null ? NaN : t]); } }
     const g=Plot.make(cv, { record }), ys=pts.concat(th).map(p=>p[1]).filter(Number.isFinite);
     if(!pts.length){ g.note(S.points.every(P=>S.sweepRuns.has(P.value)) ? 'no value at any of these settings' : 'computing…'); cv.__frames=[]; cv.__note=true; return; }
     const lo=Math.min(...ys), hi=Math.max(...ys), pad=(hi-lo)*ACROSS_PAD || Math.abs(hi)*ACROSS_PAD || 1;
@@ -486,7 +491,7 @@ function bindLens(keep, wasPlaying, reuse){ const spec=activeSpec(), key=S.model
     drawMetrics(); showProblem('This model could not be simulated with these values.', S.simError+'. Change a control, or fix the model in engine.js; the views come back as soon as it runs.'); return; }
   S.views=spec.views||[]; buildCards(reuse); drawMetrics();
   $('#tip').textContent = (S.model.lenses&&spec.about) ? spec.about : (spec.stages?'Move a slider, or step through each stage.':spec.anim?'Move a slider; the playhead stays where it is. Play to watch it build.':'Move a slider and watch the views update.');
-  const lead=sweepOn() ? (S.refs.find(R=>R.data) || null) : null, q=lead || (S.data ? resolveSeq(spec, S.dataParams||S.params, S.data, '') : NO_SEQ); S.seqOwed=!!sweepOn() && !lead && S.refs.some(R=>R.pending);
+  const lead=sweepOn() ? S.refs.filter(R=>R.data).reduce((a,R)=>(a && a.max>=R.max) ? a : R, null) : null, q=lead || (S.data ? resolveSeq(spec, S.dataParams||S.params, S.data, '') : NO_SEQ); S.seqOwed=!!sweepOn() && !lead && S.refs.some(R=>R.pending);
   S.stageList=q.stages; S.stageMode=!!q.stages; S.anim=spec.anim||null; S.length=q.len; S.maxHead=q.max;
   const seq = S.stageMode || !!S.anim;
   $('#tbar').classList.toggle('hidden', !(S.lensKeys || seq));
@@ -494,7 +499,7 @@ function bindLens(keep, wasPlaying, reuse){ const spec=activeSpec(), key=S.model
   $('#stepCtrl').style.display = S.stageMode ? 'flex' : 'none';
   setSpeedMode(S.stageMode?'stage':'anim');
   S.bound=key;
-  const useQ = boot && (Q.still==='1' || Q.head!=null); if(!S.loading && !S.seqOwed) boot=false;
+  const useQ = boot && (Q.still==='1' || Q.head!=null); if(!S.loading && !(sweepOn() && S.refs.some(R=>R.pending))) boot=false;
   if(useQ){ S.head = Q.head!=null ? clamp(parseFloat(Q.head)||0, 0, S.maxHead) : S.maxHead; readout(); drawAll(); return; }
   if(S.seqOwed){ S.fresh=!prev; S.resume=prev; S.replay=!!wasPlaying; S.head=S.maxHead; readout(); drawAll(); return; }
   if(prev){ S.head = (prev.stage&&S.stageMode) ? Math.min(prev.head, S.maxHead) : (prev.max>0 ? clamp(prev.head/prev.max,0,1)*S.maxHead : S.maxHead);
@@ -570,7 +575,8 @@ $('#resetBtn').onclick=()=>{ $('#seedInput').value=DEFAULT_SEED; setParams(defau
 $('#pinBtn').onclick=()=>{ const id=S.modelId;
   if(S.pins[id]){ delete S.pins[id]; say('Unpinned.'); }
   else { const swept=!!sweepOn(); if(S.simError || S.loading || !(S.data || swept)) return; delete S.sweeps[id]; for(const b of $('#paramFields').querySelectorAll('.fbtn.sweep')) b.setAttribute('aria-pressed', false);
-    if(swept){ recompute(true); if(!S.data || S.simError || S.loading){ say('Sweep off.'); return; } }
+    if(swept){ S.seed=seedValue(); const run=sweepRun({...S.params}); if(!run.failed) S.pins[id]={ params:{...S.params}, seed:S.seed, data:run.data };
+      recompute(true); say(run.failed ? 'Sweep off.' : 'Sweep off. Pinned the result at the current value of the control that was swept.'); return; }
     S.pins[id]={ params:{...(S.dataParams||S.params)}, seed:S.seed, data:S.data }; say('Pinned. Each view now shows this result beside the live one, on the same axes.'); }
   pinUi(); if(!S.simError){ buildCards(); drawAll(); drawMetrics(); } };
 function typedSweep(text, said){ const sp=sweptSpec(); if(!sp) return; const got=parseSweep(sp, text); $('#sweepVals').blur();

@@ -184,9 +184,10 @@ iteration). Read `references/architecture.md` for the full contract and runtime.
   eight seeds (the page's default seed first) and requires that the simulation does what the
   answer's option claims and does not do what any other option claims, so an `answer` that points
   at the wrong option fails. It also fails an `expect` on the question itself (no option is tied to
-  it), a `set` that leaves a control at the value the question starts from, and a `near` or `same`
-  band so wide that no state the gate runs falls outside it. An answer without `expect` is a
-  warning. Give `expect` to every wrong option whose claim a metric can express. The
+  it), a `set` that leaves a control at the value the question starts from or names a control
+  `when` hides in the end state, and a `near` or `same` band so wide that no state the gate runs
+  falls outside it. An answer without `expect` is a warning, and so is an answer none of whose
+  wrong options has one. Give `expect` to every wrong option whose claim a metric can express. The
   reader answers on their own seed, so base `expect` on a metric that does not hang on one sample:
   a share over many trials or cues, or an average over the late part of a run, not one final value.
   Eight seeds do not catch an `expect` that fails one time in twenty: before shipping a question run

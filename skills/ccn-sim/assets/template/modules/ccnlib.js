@@ -198,20 +198,21 @@
   const attnEntropy = (p) => { let H=0; for(const q of p) if(q>1e-12) H -= q*Math.log(q); return H; };
   const attn = { softmax: attnSoftmax, entropy: attnEntropy };
 
-  const PLANE = { starts:7, iters:40, h:1e-6, tol:1e-9, same:1e-4, flat:1e-14, edge:1e-6, zero:1e-6 };
+  const PLANE = { starts:7, iters:40, h:1e-6, tol:1e-9, same:1e-4, flat:1e-14, edge:1e-6, zero:1e-8 };
   const planeScan = (f, x, y, n) => { const dx=new Float64Array(n*n), dy=new Float64Array(n*n), speed=new Float64Array(n*n); let max=0;
     for(let i=0;i<n;i++) for(let j=0;j<n;j++){ const v=f(x[0]+(x[1]-x[0])*i/(n-1), y[0]+(y[1]-y[0])*j/(n-1)), q=j*n+i; dx[q]=v[0]; dy[q]=v[1]; speed[q]=Math.hypot(v[0],v[1]); if(speed[q]>max) max=speed[q]; }
     return { n, x:[x[0],x[1]], y:[y[0],y[1]], dx, dy, speed, max }; };
   const planeJac = (f, a, b, hx, hy) => { const xp=f(a+hx,b), xm=f(a-hx,b), yp=f(a,b+hy), ym=f(a,b-hy); return [(xp[0]-xm[0])/(2*hx), (yp[0]-ym[0])/(2*hy), (xp[1]-xm[1])/(2*hx), (yp[1]-ym[1])/(2*hy)]; };
-  const planeKind = J => { const tr=J[0]+J[3], det=J[0]*J[3]-J[1]*J[2], size=J[0]*J[0]+J[3]*J[3]+2*abs(J[1]*J[2]);
-    return !(abs(det)>PLANE.zero*size) ? 'degenerate' : det<0 ? 'saddle' : abs(tr)<=PLANE.zero*sqrt(size) ? 'centre' : tr<0 ? 'stable' : 'unstable'; };
+  const planeRate = J => sqrt(J[0]*J[0]+J[3]*J[3]+2*abs(J[1]*J[2]));
+  const planeKind = J => { const tr=J[0]+J[3], det=J[0]*J[3]-J[1]*J[2], rate=planeRate(J);
+    return !(abs(det)>PLANE.zero*rate*rate) ? 'degenerate' : det<0 ? 'saddle' : abs(tr)<=PLANE.zero*rate ? 'centre' : tr<0 ? 'stable' : 'unstable'; };
   const planeFixed = (f, x, y) => { const out=[], wx=x[1]-x[0], wy=y[1]-y[0], N=PLANE.starts, hx=PLANE.h*wx, hy=PLANE.h*wy, speed=v=>Math.hypot(v[0]/wx, v[1]/wy), start=(i,j)=>[x[0]+wx*(i+0.5)/N, y[0]+wy*(j+0.5)/N];
-    let top=0; for(let i=0;i<N;i++) for(let j=0;j<N;j++){ const s=speed(f(...start(i,j))); if(isFinite(s) && s>top) top=s; }
-    if(!(top>0)) return out;
+    let moving=false; for(let i=0;i<N && !moving;i++) for(let j=0;j<N && !moving;j++) moving=speed(f(...start(i,j)))>0;
+    if(!moving) return out;
     for(let i=0;i<N;i++) for(let j=0;j<N;j++){ let [a,b]=start(i,j), ba=a, bb=b, best=Infinity;
-      for(let k=0;k<PLANE.iters;k++){ const v=f(a,b), r=speed(v);
-        if(r<PLANE.tol*top){ if(!(r<best)) break; ba=a; bb=b; best=r; if(r===0) break; } else if(best<Infinity) break;
-        const J=planeJac(f,a,b,hx,hy), det=J[0]*J[3]-J[1]*J[2]; if(!isFinite(det) || abs(det)<PLANE.flat*top*top) break;
+      for(let k=0;k<PLANE.iters;k++){ const v=f(a,b), r=speed(v), J=planeJac(f,a,b,hx,hy), det=J[0]*J[3]-J[1]*J[2], rate=planeRate(J);
+        if(r<=PLANE.tol*rate){ if(!(r<best)) break; ba=a; bb=b; best=r; if(r===0) break; } else if(best<Infinity) break;
+        if(!(abs(det)>PLANE.flat*rate*rate)) break;
         a-=(J[3]*v[0]-J[1]*v[1])/det; b-=(J[0]*v[1]-J[2]*v[0])/det; if(!isFinite(a) || !isFinite(b)) break; }
       a=ba; b=bb; const ex=wx*PLANE.edge, ey=wy*PLANE.edge; if(best===Infinity || a<x[0]-ex || a>x[1]+ex || b<y[0]-ey || b>y[1]+ey) continue; a=Math.min(Math.max(a,x[0]),x[1]); b=Math.min(Math.max(b,y[0]),y[1]);
       if(out.some(q=>Math.hypot((q.x-a)/wx,(q.y-b)/wy)<PLANE.same)) continue;
