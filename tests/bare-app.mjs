@@ -77,6 +77,17 @@ edit(d8, 'engine.js', s => { const start = s.indexOf('const MODELS = {'); must(s
 { const g = gate(d8); check(g.status === 1 && /threw with seed 'r-mymodel'/.test(g.out), `a model that throws for one seed only: gate exit ${g.status} and names the seed`);
   if (!/threw with seed/.test(g.out)) console.log(g.out.split('\n').filter(l => /FAIL|threw|Error|simulate/.test(l)).slice(0, 6).join('\n')); }
 
+const dq = copy();
+edit(dq, 'examples.js', s => { const lif = "{text:'It rises: the neuron can start charging again right after each spike', expect:{metric:'rate', change:'up'}}", rl = "id:'rl',"; must(s.split(lif).length === 2 && s.split(rl).length === 2, 'the lif question or the rl entry is not where this test edits it');
+  return s.replace(lif, () => lif.replace("expect:{metric:'rate', change:'up'}", 'expect:null')).replace(rl, () => rl + ' questions:{}, presets:{},'); });
+{ const g = gate(dq); check(g.status === 1 && !/TypeError|at file:/.test(g.out) && /FAILED/.test(g.out) && /expect names 'null'/.test(g.out) && /presets must be a non-empty list/.test(g.out) && /questions must be a non-empty list/.test(g.out), `an answer with expect:null, and questions and presets that are not lists: gate exit ${g.status} with a line for each and its summary, not a stack trace`);
+  if (/TypeError/.test(g.out)) console.log(g.out.split('\n').filter(l => /TypeError|at /.test(l)).slice(0, 4).join('\n')); }
+
+const dc = copy();
+edit(dc, 'examples.js', s => { const rate = "{key:'rate', label:'mean firing rate',", up = "expect:{metric:'rate', change:'up'}}, {text:'It falls: the neuron"; must(s.split(rate).length === 2 && s.split(up).length === 2, 'the lif metric or question is not where this test edits it');
+  return s.replace(rate, () => "{key:'one', label:'a constant', value:()=>1},\n        " + rate).replace(up, () => "expect:[{metric:'rate', change:'up'}, {metric:'one', change:'same', within:1e-6}, {metric:'one', near:5, within:1e12}]}, {text:'It falls: the neuron"); });
+{ const g = gate(dc), lines = g.out.split('\n').filter(l => /cannot fail/.test(l)).join(' '); check(g.status === 1 && /the expect on 'one' cannot fail/.test(lines) && /more than 1000000000000 from 5/.test(lines) && !/more than 0\.000001 from|more than 1e-6 from/.test(lines), `a metric that never moves: a band of 1e-6 around it passes and a band of 1e12 fails as one that cannot fail (gate exit ${g.status})`); }
+
 const d9 = copy(); makeBare(d9); addSkeleton(d9, { withCheck: false });
 edit(d9, 'engine.js', s => s.replace("const MODEL_ORDER = ['mymodel'];", () => `MODELS.my = { id:'my', name:'My', params:[], simulate:()=>({}), lenses:{ 'a-b':{ label:'AB', views:[{ title:'v', draw:g=>g.note('x') }] } } };
   MODELS['my-a'] = { id:'my-a', name:'My A', params:[], simulate:()=>({}), lenses:{ b:{ label:'B', views:[{ title:'v', draw:g=>g.note('x') }] } } };

@@ -107,7 +107,7 @@ largest sizes.
 ```js
 // simulate(): f(a, b) => [da/dt, db/dt] with the noise left out
 const box=[0,1], P=CCNLIB.plane.scan(f, box, box, 41), fixed=CCNLIB.plane.fixedPoints(f, box, box);
-// → P = { n, dx, dy, speed, max } (row j, column i at j·n + i); fixed = [{x, y, kind}], kind 'stable' | 'saddle' | 'unstable'
+// → P = { n, dx, dy, speed, max } (row j, column i at j·n + i); fixed = [{x, y, kind}], kind 'stable' | 'saddle' | 'unstable' | 'centre' (neither grows nor decays to first order) | 'degenerate' (a zero eigenvalue, or one rate under 1e-8 of the other: a double root, or one point of a line of fixed points)
 // draw(): one arrow per cell of a 10 × 10 grid (cells:true keeps them inside the frame), the two nullclines, the path, the fixed points
 g.frame({x:box, y:box, xlabel:'S₁', ylabel:'S₂', title:`${fixed.filter(q=>q.kind==='stable').length} stable states`});
 g.field(10, 10, (i,j)=>{ const q=(4*j+2)*P.n+(4*i+2); return [P.dx[q], P.dy[q]]; }, {cells:true, unit:true, color:TH.rgba('shade',.38)});

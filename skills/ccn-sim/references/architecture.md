@@ -55,7 +55,7 @@ Optional fields, each checked by the gate when present:
 | field | meaning |
 |---|---|
 | `metrics[]` | `{key, label, value:(data,params)=>number\|null, unit?, digits?, about?, theory?:(params)=>number\|null}`. One scalar of the whole run each. Shown as a strip above the views, as `pinned → now` beside a pinned result, as a chart against the swept parameter, and written by **Save data**. `theory` is printed beside the value and drawn dashed in the chart |
-| `questions[]` | `{ask, options[], answer, set, why, from?, lens?, expect?}`. Predict-then-check: the reader answers, the page pins `defaults + from`, applies `set`, opens `lens`, jumps to the end of the playhead and shows `why`. `expect` is `{metric, change:'up'\|'down'}`, `{metric, change:'same', within}` or `{metric, near, within}`, or a list of them |
+| `questions[]` | `{ask, options[], answer, set, why, from?, lens?}`. Predict-then-check: the reader answers, the page pins `defaults + from`, applies `set`, opens `lens`, jumps to the end of the playhead and shows `why`. An option is a text or `{text, expect}`; `expect` is the change that option claims: `{metric, change:'up'\|'down'}`, `{metric, change:'same', within}` or `{metric, near, within}`, or a list of them. `set` must change every control it names |
 | `presets[]` | `{name, params, note?}`. A button per preset; pressing one sets the defaults with `params` on top, and it is lit only in exactly that state. The note of the lit preset is shown under the buttons |
 | `source` | `{cite, doi?, equations:[{text, ref}], deviations?[]}`; every param then needs `from:'paper: …' \| 'assumed: …' \| 'inferred: …'` |
 | `params[].when` | `{other:value}` or `{other:[values]}`: the control is shown only while that holds. The value is still passed to `simulate()` |
@@ -208,7 +208,12 @@ print the same text. Layers:
    present, the single page it would write is self-contained (no doctype or wrapper tags, no file
    or host reference left, one `<title>` of two to four words, every inlined script parses).
 1. **Schema** — for every model: `id` equals its `MODELS` key, uses only letters, digits, `_`, `-`,
-   and is not a reserved link name; parameter names are unique identifiers with a label; numeric
+   and is not a reserved link name; parameter names are unique identifiers with a label, and none is
+   `seed` (a link writes the seed of a pinned result as `pin.seed`); every `when` can be met by a
+   reader (no empty list, no value off the other control's steps unless a default, preset or
+   question gives it, no cycle); two presets do not show the same visible controls; a question's
+   `set` changes every control it names, names none that `when` hides in the end state, and its
+   `expect`s sit on its options; numeric
    controls have `min < max`, `step > 0` and a default inside the range; `enum` and `bool` controls
    are well-formed; every view has a `title` and a `draw`; every lens has a `label`. `MODEL_ORDER`
    and `MODELS` agree. A model in `MODELS` that `MODEL_ORDER` leaves out has no tab: the gate
@@ -222,9 +227,13 @@ print the same text. Layers:
    `enum` choices; a control with `when` is run with its condition met) and at every preset,
    `simulate` stays finite (the whole returned object is scanned), every metric gives a number or
    `null`, and every view still draws. Extremes are taken one control at a time from the defaults.
-   **Metrics and questions** — every metric gives a number at the defaults, and every question's
-   `expect` holds on eight seeds (the page's default seed first); a question without `expect` is a
-   warning.
+   Each metric and its `theory` are also evaluated at three inner values of every control.
+   **Metrics and questions** — every metric gives a number at the defaults. On eight seeds (the
+   page's default seed first; `--seeds N` tries more) the simulation does what the `expect` of each
+   question's answer claims and does not do what the `expect` of any other option claims. An
+   `expect` of the answer that no state the gate ran can miss (a `near` or `same` band wider than
+   the metric ever moves) fails; an answer without `expect`, and an answer none of whose wrong
+   options has one, are warnings.
 5. **A per-model analytic check** — a property the science guarantees, checked against an
    independent reference where one exists (the drift-diffusion error rate and mean decision time
    against the closed forms; SIR mass conservation; the Bayes-filter trajectory against a second

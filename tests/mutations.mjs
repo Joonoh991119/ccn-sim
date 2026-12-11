@@ -4,10 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { args, DEFAULT_TEMPLATE } from './lib/harness.mjs';
 
 export const THRESHOLDS = {
-  total: 62,
-  gateMin: 59,
-  gateBaselineMin: 61,
-  allWithSmoke: 62,
+  total: 80,
+  gateMin: 77,
+  gateBaselineMin: 79,
+  allWithSmoke: 80,
 };
 
 export const MUTATIONS = [
@@ -65,14 +65,32 @@ export const MUTATIONS = [
   ['bundle-no-escape', 'bundle.mjs', "js.replace(/<\\/(script)/gi, '<\\\\/$1')", "js", 'the bundler no longer escapes a closing script tag inside a script (the page would be cut short)'],
   ['bundle-keeps-src', 'bundle.mjs', "if (!src) return `<script>${escScript(inline)}</script>`;", "return all;", 'the bundler leaves the script references in place (the one page would need its sibling files)'],
   ['view-blank', 'examples.js', "g.line(d.fI,{color:T.accent,width:2}); g.points(d.fI,{color:T.accent,r:2.4}); g.vline(d.I,{color:T.pos,dash:[5,4],label:'current I'});", "", 'the f-I view draws axes but no data'],
-  ['question-expect-false', 'examples.js', "expect:[{metric:'err', change:'down'}, {metric:'rt', change:'up'}]}", "expect:[{metric:'err', change:'up'}, {metric:'rt', change:'up'}]}", 'a question expects the error rate to rise where the simulation makes it fall'],
+  ['question-expect-false', 'examples.js', "{text:'Fewer errors, slower decisions', expect:[{metric:'err', change:'down'}, {metric:'rt', change:'up'}]}", "{text:'Fewer errors, slower decisions', expect:[{metric:'err', change:'up'}, {metric:'rt', change:'up'}]}", 'the answer of a question claims the error rate rises where the simulation makes it fall'],
   ['metric-not-a-number', 'examples.js', "about:'Spikes per second, averaged over the repeats.', value:d=>d.rate}", "about:'Spikes per second, averaged over the repeats.', value:d=>d.nosuch}", 'a metric reads a field simulate() does not return'],
   ['metric-share-inverted', 'examples.js', "value:d=>d.n1+d.n2 ? 100*d.n1/(d.n1+d.n2) : null}", "value:d=>d.n1+d.n2 ? 100*d.n2/(d.n1+d.n2) : null}", 'the share of trials pool 1 wins counts pool 2'],
   ['metric-theory-wrong', 'examples.js', "theory:p=>100/(1+Math.exp(2*ddmRatio(p)))}", "theory:p=>100/(1+Math.exp(ddmRatio(p)))}", 'the theory shown beside the error rate drops the factor 2'],
   ['preset-twin', 'examples.js', "{name:'Easy, c′ = 25%', params:{coh:25, Jc:0.0497, sigma:0.02}", "{name:'Easy, c′ = 25%', params:{coh:0, Jc:0.0497, sigma:0.02}", 'two presets with different names give the same state'],
   ['when-unknown-control', 'examples.js', "{name:'refrac', label:'Refractory period (toggle)', type:'bool', default:true},", "{name:'refrac', label:'Refractory period (toggle)', type:'bool', default:true, when:{nosuch:1}},", 'a control is shown only while a control that does not exist has a value'],
-  ['plane-saddle-missed', 'modules/ccnlib.js', "kind: det<0 ? 'saddle' : tr<0 ? 'stable' : 'unstable'", "kind: tr<0 ? 'stable' : 'unstable'", 'the phase-plane fixed points are never classed as saddles'],
+  ['plane-saddle-missed', 'modules/ccnlib.js', "'degenerate' : det<0 ? 'saddle' : abs(tr)", "'degenerate' : abs(tr)", 'the phase-plane fixed points are never classed as saddles'],
   ['attractor-one-trial', 'examples.js', "ATTRACTOR_TRIALS=100,", "ATTRACTOR_TRIALS=1,", 'the attractor example runs one trial, so its shares and mean times are of one trial'],
+  ['expect-cannot-fail', 'examples.js', "expect:{metric:'total', near:0, within:3}}", "expect:{metric:'total', near:0, within:1e12}}", 'the answer of a question expects a metric to end within 1e12 of a value, which no result can miss'],
+  ['question-changes-nothing', 'examples.js', "answer:0, set:{N:8},", "answer:0, set:{N:4},", 'a question sets a control to the value it starts from'],
+  ['answer-moved', 'examples.js', "answer:0, lens:'sim', set:{z:2},", "answer:2, lens:'sim', set:{z:2},", 'the answer of a question points at an option the simulation contradicts'],
+  ['wrong-option-holds', 'examples.js', "{text:'Fewer errors, faster decisions', expect:[{metric:'err', change:'down'}, {metric:'rt', change:'down'}]}, {text:'More errors, slower decisions'", "{text:'Fewer errors, faster decisions', expect:{metric:'err', change:'down'}}, {text:'More errors, slower decisions'", 'an option marked wrong claims only what the simulation does'],
+  ['expect-on-the-question', 'examples.js', "answer:0, set:{pGuess:0.4},", "answer:0, set:{pGuess:0.4}, expect:{metric:'near', change:'down'},", 'an expect written on the question, where no option is tied to it'],
+  ['when-cycle', 'examples.js', "{name:'tau', label:'Membrane τ', min:5, max:40, step:1, default:20, unit:'ms'},\n        {name:'reps', label:'Repeats (raster)', min:5, max:60, step:1, default:30, int:true},", "{name:'tau', label:'Membrane τ', min:5, max:40, step:1, default:20, unit:'ms', when:{reps:6}},\n        {name:'reps', label:'Repeats (raster)', min:5, max:60, step:1, default:30, int:true, when:{tau:21}},", 'two controls that each show only once the other has been moved'],
+  ['when-empty-list', 'examples.js', "{name:'reps', label:'Repeats (raster)', min:5, max:60, step:1, default:30, int:true},", "{name:'reps', label:'Repeats (raster)', min:5, max:60, step:1, default:30, int:true, when:{refrac:[]}},", 'a control shown at none of the values of another'],
+  ['when-off-step', 'examples.js', "{name:'refrac', label:'Refractory period (toggle)', type:'bool', default:true},", "{name:'refrac', label:'Refractory period (toggle)', type:'bool', default:true, when:{tau:20.5}},", 'a control shown at a value the slider of the other cannot stop at'],
+  ['preset-twin-hidden', 'examples.js', "{name:'reps', label:'Repeats (raster)', min:5, max:60, step:1, default:30, int:true},\n        {name:'refrac', label:'Refractory period (toggle)', type:'bool', default:true},\n      ],", "{name:'reps', label:'Repeats (raster)', min:5, max:60, step:1, default:30, int:true, when:{refrac:false}},\n        {name:'refrac', label:'Refractory period (toggle)', type:'bool', default:true},\n      ],\n      presets:[{name:'One', params:{I:0.2, reps:10}}, {name:'Two', params:{I:0.2, reps:20}}],", 'two presets that differ only in a control hidden in both'],
+  ['param-named-seed', 'examples.js', "{name:'tau', label:'Membrane τ', min:5, max:40, step:1, default:20, unit:'ms'},", "{name:'tau', label:'Membrane τ', min:5, max:40, step:1, default:20, unit:'ms'},\n        {name:'seed', label:'Seed', min:0, max:9, step:1, default:3},", 'a parameter named seed, which a link with a pinned result cannot tell from the pinned seed'],
+  ['metric-nan-inside', 'examples.js', "about:'Spikes per second, averaged over the repeats.', value:d=>d.rate}", "about:'Spikes per second, averaged over the repeats.', value:(d,p)=>(p.tau>10 && p.tau<16) ? NaN : d.rate}", 'a metric that is not a number between the ends of a control'],
+  ['plane-centre-unstable', 'modules/ccnlib.js', "abs(tr)<=PLANE.zero*rate ? 'centre' : ", "", 'a centre of the phase plane is called unstable'],
+  ['plane-degenerate-missed', 'modules/ccnlib.js', "!(abs(det)>PLANE.zero*rate*rate) ? 'degenerate' : ", "", 'a line of fixed points is reported as stable points'],
+  ['plane-absolute-tolerance', 'modules/ccnlib.js', "if(Math.hypot(da/wx, db/wy)<=PLANE.tol){", "if(r<=PLANE.tol){", 'the fixed-point search uses an absolute tolerance, so a slow flow loses its fixed points'],
+  ['plane-degenerate-too-eager', 'modules/ccnlib.js', "edge:1e-6, zero:1e-8 };", "edge:1e-6, zero:1e-5 };", 'a node whose two rates differ two-million-fold is called degenerate'],
+  ['plane-residual-against-fastest-rate', 'modules/ccnlib.js', "if(Math.hypot(da/wx, db/wy)<=PLANE.tol){", "if(r<=PLANE.tol*rate){", 'a point where a slow drift is small beside a fast rate is taken for a fixed point'],
+  ['plane-global-tolerance', 'modules/ccnlib.js', "if(!(abs(det)>PLANE.flat*rate*rate)) break;", "if(!(abs(det)>PLANE.flat*1e12)) break;", 'the fixed-point search gives up wherever the flow is slow, so a slow flow loses fixed points'],
+  ['question-sets-hidden-control', 'examples.js', "{name:'I', label:'Input current I (condition)', min:0, max:0.8, step:0.005, default:0.35, unit:'nA'},", "{name:'I', label:'Input current I (condition)', min:0, max:0.8, step:0.005, default:0.35, unit:'nA', when:{refrac:false}},", 'a question changes a control that is hidden when its answer is shown'],
 ];
 const A = args();
 const SRC = path.resolve(A.opt('--template') || DEFAULT_TEMPLATE);

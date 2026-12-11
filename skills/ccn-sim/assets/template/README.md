@@ -148,20 +148,28 @@ with their references and a tag on each parameter, and the gate holds the model 
                  value:(d, p)=> d.decided ? 100*d.errors/d.decided : null,
                  theory:p=> 100/(1+Math.exp(2*p.A*p.z/(p.c*p.c)))} ],
       questions:[ {ask:'The bound z doubles. What happens to the error rate?',
-                   options:['It falls', 'It rises', 'It stays the same'], answer:0,
-                   set:{z:2}, lens:'sim', why:'A wider bound needs more evidence, so noise alone reaches the wrong one less often.',
-                   expect:{metric:'err', change:'down'}} ],
+                   options:[ {text:'It falls', expect:{metric:'err', change:'down'}},
+                             {text:'It rises', expect:{metric:'err', change:'up'}},
+                             {text:'It stays the same', expect:{metric:'err', change:'same', within:1}} ], answer:0,
+                   set:{z:2}, lens:'sim', why:'A wider bound needs more evidence, so noise alone reaches the wrong one less often.'} ],
 ```
 
 - A `metric` is one number of the whole run (`null` where it does not apply). The page prints the
   metrics above the views, as `pinned → now` beside a pinned result, and as a chart against the
   swept parameter. `theory` is the closed form, shown beside the simulated value.
 - A `question` is answered before the result is shown: the page pins the starting state (the
-  defaults, with `from` on top), applies `set` and shows `why`. With `expect`, the gate checks on
-  eight seeds, the page's default seed first, that the named metric really goes `up` or `down`,
-  stays the `same` (`within`) or ends `near` a value (`within`), so a wrong answer key fails the
-  gate. If the reader's own seed misses the `expect`, the answer says so and names the seed.
+  defaults, with `from` on top), applies `set` and shows `why`. An option is a text, or
+  `{text, expect}` with the change it claims: the named metric goes `up` or `down`, stays the
+  `same` (`within`) or ends `near` a value (`within`). The gate checks on eight seeds, the page's
+  default seed first (`node validate.mjs --seeds 300` tries more), that the simulation does what
+  the answer's option claims and not what another option claims, so a wrong answer key fails the
+  gate. It also fails a `set` that leaves a control where the question starts or names a control
+  that is hidden when the answer is shown, and a `near` or `same` band that no state of the model
+  can miss. If the reader's own seed misses the answer's
+  `expect`, the answer says so and names the seed.
 - `when:{rule:1}` on a parameter shows its control only while the control `rule` has that value.
+  The gate fails a `when` no reader can meet: an empty list, a value the other slider does not stop
+  at (unless a default or a preset gives it), or two controls that wait for each other. A parameter cannot be named `seed`.
 
 ## Write its check
 
@@ -223,14 +231,14 @@ transcription or the target is wrong.
 | Preset buttons | set a named state (the defaults with the preset's values), for example the paper's values; its note shows underneath |
 | The metric strip | the numbers of this run, each with its closed-form value where the model gives one; `pinned → now` while a result is pinned |
 | **Predict, then check** | pick an answer first; the page then pins the state before the change, applies the change and explains it |
-| **sweep** on a field | show every view at several values of that control, side by side on the same axes (four panes), and each metric against it. Type other values in the bar (`0.6, 1, 1.6` or `0:0.25:2`), or use the presets' values. On a toggle or a choice it compares the options. A model that takes long fills the panes one at a time; a pane that waits is dimmed and tagged "not updated yet", and a new slider move drops the runs still waiting |
+| **sweep** on a field | show every view at several values of that control, side by side on the same axes (four panes), and each metric against it. Type other values in the bar (`0.6, 1, 1.6` or `0:0.25:2`, at most twelve; a longer list is refused with a step that fits), or use the presets' values. The model is not run at the swept control's own value, and **sweep off** in the bar ends the sweep, also when the swept control has since been hidden. On a toggle or a choice it compares the options. A model that takes long fills the panes one at a time; a pane that waits is dimmed and tagged "not updated yet", and a new slider move drops the runs still waiting |
 | **Pin** | keep the current result beside the live one, on the same axes, with a line naming what changed |
 | | Curves and histograms share axes and bar scale. Rasters, heatmaps, images and category bars keep each pane's own axes |
 | **New sample** | draw again with a new seed and the same parameters |
 | Hover a plot | read the x and y values under the pointer, the value of a heatmap cell, the height of a histogram bar, or the exact point of a sweep chart |
 | **Copy link** | a link to this screen: model, lens, parameters, seed, playhead, text size, a pinned result, a sweep and its values |
 | **PNG** on a view | save that view (with its pinned or swept panes) as an image |
-| **Save data** | a JSON file with the model, parameters, seed, source, metrics and the simulated data (and those of each pinned or swept pane) |
+| **Save data** | a JSON file with the model, parameters, seed, source, metrics and the simulated data (and those of each pinned or swept pane). During a sweep it names the swept control and holds the panes and the sweep points, not a result at that control's own value |
 | Space, ← →, Home, End | play or pause, step, jump (not while a field has focus; click a plot first) |
 | **Text size** | scale every plot label, the metric strip, the pane tags and the readouts, for talks |
 

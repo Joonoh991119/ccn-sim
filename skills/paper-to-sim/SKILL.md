@@ -117,7 +117,7 @@ one targeted follow-up rather than guessing.
      A preset is a whole state (the defaults with its `params` on top), so name every value that
      differs from the defaults
    - `metrics:` for the measures the paper reports (its dependent variables first), so the page
-     shows the same quantities the paper plots, and `questions:` with `expect` for the effects
+     shows the same quantities the paper plots, and `questions:` whose options carry `expect` for the effects
      the paper claims
    If you delegate to the `ccn-sim-builder` agent, **pass it the whole confirmed spec**: reference
    paths, the equations with their references, the parameter table with provenance, the targets,
